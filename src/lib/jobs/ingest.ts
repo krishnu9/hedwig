@@ -126,7 +126,19 @@ function findPosting(v: unknown, depth = 0): Ld | null {
   return findPosting(o["@graph"], depth + 1);
 }
 
+/** Real pages nest a few dozen levels. Absurd nesting makes HTML parsing crawl, so it is refused up front. */
+function tooDeep(html: string): boolean {
+  let depth = 0;
+  for (const m of html.matchAll(/<(\/?)([a-z][a-z0-9-]*)/gi)) {
+    if (/^(br|img|input|meta|link|hr|source|wbr|area|base|col|embed|param|track|p|li|td|tr|th|dt|dd|option|path|circle|rect|use)$/i.test(m[2]!)) continue;
+    depth = m[1] ? Math.max(0, depth - 1) : depth + 1;
+    if (depth > 2000) return true;
+  }
+  return false;
+}
+
 export function extractJob(html: string): string {
+  if (tooDeep(html)) return "";
   const { document } = parseHTML(html);
   for (const s of Array.from(document.querySelectorAll('script[type="application/ld+json"]'))) {
     let data: unknown;

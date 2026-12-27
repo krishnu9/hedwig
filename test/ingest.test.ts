@@ -39,3 +39,9 @@ describe("reading postings", () => {
   it("asks for a paste at the LinkedIn sign-in wall", () => expect(readJobLink("https://www.linkedin.com/jobs/view/4455904267", async () => page("", { status: 302, location: "https://www.linkedin.com/authwall?x" }))).rejects.toThrow(/LinkedIn did not/));
   it("asks for a paste when the page has no description", () => expect(readJobLink("https://a.example.com", async () => page("<html><body>Loading</body></html>"))).rejects.toThrow(/No job description/));
 });
+
+it("survives a hostile, deeply nested page", async () => {
+  const t = Date.now();
+  await expect(readJobLink("https://a.example.com", async () => page("<div>".repeat(200_000)))).rejects.toThrow();
+  expect(Date.now() - t).toBeLessThan(10_000);
+});
