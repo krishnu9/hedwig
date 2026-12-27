@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useId, useState } from "react";
 import { deleteFact, saveFact } from "@/app/actions";
 import type { Fact, FactKind } from "@/lib/resume/types";
 import { ActionForm, Confirm, Field } from "./forms";
@@ -12,6 +12,7 @@ const NAMES: Record<FactKind, [string, string]> = {
 
 function Inputs({ kind, fact }: { kind: FactKind; fact?: Fact }) {
   const [text, org] = NAMES[kind];
+  const id = useId();
   if (isEntry(kind)) return (
     <div className="grid2">
       <Field label={text} name="text" defaultValue={fact?.text} required />
@@ -27,7 +28,7 @@ function Inputs({ kind, fact }: { kind: FactKind; fact?: Fact }) {
       {kind === "skill" && <Field label="Group" name="group" placeholder="Languages" defaultValue={fact?.meta.group} />}
     </div>
   );
-  return <div className="field"><label htmlFor="f-text">{text}</label><textarea className="input" id="f-text" name="text" rows={3} defaultValue={fact?.text} required /></div>;
+  return <div className="field"><label htmlFor={id}>{text}</label><textarea className="input" id={id} name="text" rows={3} defaultValue={fact?.text} required /></div>;
 }
 
 export function FactRow({ fact, childCount = 0 }: { fact: Fact; childCount?: number }) {

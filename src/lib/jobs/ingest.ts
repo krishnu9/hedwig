@@ -3,7 +3,7 @@ import { parseHTML } from "linkedom";
 import { lookup as dnsLookup } from "node:dns";
 import type { LookupFunction } from "node:net";
 import { Agent, ProxyAgent, fetch, type Dispatcher } from "undici";
-import { UserError } from "@/lib/ai/client";
+import { UserError } from "@/lib/ai/errors";
 
 const MAX_BYTES = 3_000_000, TIMEOUT = 15_000, MAX_HOPS = 5;
 export const MIN_CHARS = 200, MAX_CHARS = 40_000;
@@ -22,7 +22,7 @@ export function checkUrl(raw: string): URL {
   let u: URL;
   try { u = new URL(raw); } catch { throw new UserError("That does not look like a web address."); }
   if (u.protocol !== "https:" && u.protocol !== "http:") throw new UserError("Only http and https links can be read.");
-  if (u.username || u.password || (u.port && u.port !== "80" && u.port !== "443")) throw new UserError("That link cannot be read. " + PASTE);
+  if (u.username || u.password || (u.port && u.port !== "80" && u.port !== "443")) throw new UserError(`That link cannot be read. ${PASTE}`);
   const host = u.hostname.replace(/^\[|\]$/g, "");
   const local = /(^|\.)(localhost|local|internal|lan|home|intranet)$/i.test(host.replace(/\.$/, "")) || !/[.:]/.test(host);
   if (local || (ipaddr.isValid(host) && !isPublicIp(host))) throw new UserError("That link points to a private address, so it was not opened.");
@@ -55,7 +55,7 @@ const fetchPage: FetchPage = async (url) => {
   let size = 0;
   if (res.body && res.status < 300) for await (const c of res.body) {
     size += c.byteLength;
-    if (size > MAX_BYTES) throw new UserError("That page is too large to read. " + PASTE);
+    if (size > MAX_BYTES) throw new UserError(`That page is too large to read. ${PASTE}`);
     chunks.push(c);
   } else await res.body?.cancel();
   return { status: res.status, location: res.headers.get("location"), type: res.headers.get("content-type") ?? "", body: Buffer.concat(chunks).toString("utf8") };
@@ -77,7 +77,7 @@ export async function readJobLink(raw: string, get: FetchPage = fetchPage): Prom
   }
   const blocked = isLinkedIn ? `LinkedIn did not let the app read this job. ${PASTE}` : `That site did not let the app read the page. ${PASTE}`;
   for (let hop = 0; hop <= MAX_HOPS; hop++) {
-    let page;
+    let page: Awaited<ReturnType<FetchPage>>;
     try { page = await get(url); } catch (e) {
       if (e instanceof UserError) throw e;
       const cause = (e as { cause?: { code?: string } }).cause;

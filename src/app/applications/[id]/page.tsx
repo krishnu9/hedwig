@@ -5,6 +5,7 @@ import { notFound } from "next/navigation";
 import { chooseResume, deleteJob, recheckJob, startRun } from "@/app/actions";
 import { ActionForm, Confirm, Refresh, ResumePicker, RunButton } from "@/components/forms";
 import { TailorForm } from "@/components/tailor-form";
+import { WorkerNotice } from "@/components/worker-notice";
 import { db, runs } from "@/db";
 import { ownJob } from "@/lib/access";
 import { requireUser } from "@/lib/auth";
@@ -24,6 +25,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
   if (j.status === "analyzing") return (
     <main className="container page"><Refresh />
       <div className="page__head"><div><h1>Reading the job</h1><p>Finding what it asks for and comparing that with your resume. This takes about a minute.</p></div></div>
+      <WorkerNotice />
       <div className="row" role="status"><span className="spin" /> Working</div>
     </main>
   );

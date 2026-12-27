@@ -4,15 +4,28 @@ import JSZip from "jszip";
 export const W = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
 const MAX_XML = 20_000_000;
 
+/** Counts while unpacking, because the size a ZIP file states about itself can be false. */
+function inflate(f: JSZip.JSZipObject): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const chunks: Buffer[] = [];
+    let size = 0;
+    const s = f.nodeStream();
+    s.on("data", (b: Buffer) => {
+      size += b.length;
+      if (size > MAX_XML) { s.pause(); reject(new Error("document too large")); } else chunks.push(b);
+    });
+    s.on("error", reject);
+    s.on("end", () => resolve(Buffer.concat(chunks).toString("utf8")));
+  });
+}
+
 export async function openDocx(file: Buffer) {
   const zip = await JSZip.loadAsync(file);
   const read = async (name: string) => {
     const f = zip.file(name);
     if (!f) return null;
-    const size = (f as unknown as { _data?: { uncompressedSize?: number } })._data?.uncompressedSize ?? 0;
-    if (size > MAX_XML) throw new Error("document too large");
     return new DOMParser({ onError: (level, msg) => { if (level === "fatalError") throw new Error(msg); } })
-      .parseFromString(await f.async("string"), "text/xml");
+      .parseFromString(await inflate(f), "text/xml");
   };
   const main = await read("word/document.xml");
   if (!main) throw new Error("not a Word document");

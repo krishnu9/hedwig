@@ -1,5 +1,6 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
+import { log } from "@/lib/log";
 import { AI } from "../config";
 import { UserError } from "../errors";
 import type { Attempt, Call } from "./types";
@@ -9,7 +10,7 @@ let client: Anthropic | undefined;
 /** Asks through the Anthropic API with ANTHROPIC_API_KEY. The SDK retries API errors. */
 export async function askApi<T>(call: Call<T>): Promise<Attempt> {
   client ??= new Anthropic();
-  let msg;
+  let msg: Anthropic.Beta.BetaMessage;
   try {
     msg = await client.beta.messages.stream({
       model: AI.model,
@@ -26,7 +27,7 @@ export async function askApi<T>(call: Call<T>): Promise<Attempt> {
     if (e instanceof Anthropic.RateLimitError) throw new UserError("Claude is rate limiting this app right now. Try again in a few minutes.");
     if (e instanceof Anthropic.APIConnectionError) throw new UserError("Could not reach Claude. Try again in a few minutes.");
     if (e instanceof Anthropic.APIError && e.status) {
-      console.error(`${call.agent}: ${e.status} ${e.message}`);
+      log.error("Claude API error", undefined, { agent: call.agent, status: e.status, reason: e.message });
       throw new UserError(`Claude returned an error (${e.status}). Try again in a few minutes.`);
     }
     return { problem: `unreadable output (${(e as Error).message})` }; // cut-short JSON

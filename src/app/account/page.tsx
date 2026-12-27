@@ -2,6 +2,7 @@ import { and, eq, gte, sql } from "drizzle-orm";
 import type { Metadata } from "next";
 import { deleteAccount, signOut } from "@/app/actions";
 import { ActionForm, Field } from "@/components/forms";
+import { PasswordForm } from "@/components/password-form";
 import { db, usageEvents } from "@/db";
 import { AI } from "@/lib/ai/config";
 import { requireUser } from "@/lib/auth";
@@ -21,6 +22,10 @@ export default async function Page() {
           <tr><td>Tailored resumes</td><td className="num">{n("runs")} of {LIMITS.runs}</td></tr>
           <tr><td>Uploads and job postings</td><td className="num">{n("reads")} of {LIMITS.reads}</td></tr>
         </tbody></table>
+      </section>
+      <section className="stack"><h2>Change your password</h2>
+        <p>Other devices are signed out.</p>
+        <PasswordForm />
       </section>
       <section className="stack"><h2>Your data</h2>
         <p>Your files, profile and applications are stored in this app&rsquo;s database. Resume and job text is sent to Claude, made by Anthropic, to do the work{AI.mode === "cli" ? ", through the Claude account signed in on this computer. How long Anthropic keeps it depends on that account\u2019s privacy settings." : ", and Anthropic keeps it for 30 days."}</p>

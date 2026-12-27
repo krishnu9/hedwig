@@ -4,6 +4,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Check, Open } from "@/components/icons";
 import { EditableLine, Preview, Progress } from "@/components/run";
+import { WorkerNotice } from "@/components/worker-notice";
 import { db, renders, resumes } from "@/db";
 import { chosenVersion, ownJob, ownRun } from "@/lib/access";
 import { roleLine } from "@/lib/ai/format";
@@ -25,6 +26,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
   if (run.status === "queued" || run.status === "running") return (
     <main className="container page"><div className="stack page--narrow">
       <div className="page__head"><div><h1>Tailoring your resume</h1><p>For {name}. This takes a few minutes. You can leave and find it under Applications.</p></div></div>
+      <WorkerNotice />
       <Progress id={run.id} initial={run.progress} />
     </div></main>
   );
@@ -69,7 +71,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
             <div style={{ marginTop: "var(--space-sm)" }}>
               {reviews.map((r) => (
                 <details className="judge" key={r.id} open={!r.passed}>
-                  <summary>{r.passed ? <Check /> : <Open />}<span><span className="judge__name">{JUDGES[r.judge].label}</span><br /><span className="quiet">{JUDGES[r.judge].checks}</span></span><span className="judge__score" aria-label={`${r.score} out of 100, passes at ${JUDGES[r.judge].pass}`}>{r.score}</span></summary>
+                  <summary>{r.passed ? <Check /> : <Open />}<span><span className="judge__name">{JUDGES[r.judge].label}</span><br /><span className="quiet">{JUDGES[r.judge].checks}</span></span><span className="judge__score">{r.score}<span className="visually-hidden"> out of 100, passes at {JUDGES[r.judge].pass}</span></span></summary>
                   <div className="judge__body">
                     <p>{r.summary}</p>
                     {r.findings.length > 0 && <ul>{r.findings.map((f, i) => <li key={i}>{reviewedText.get(f.lineId) && <span className="quiet">On &ldquo;{reviewedText.get(f.lineId)}&rdquo;: </span>}{f.issue} {f.suggestion}</li>)}</ul>}

@@ -1,7 +1,7 @@
 import { and, eq } from "drizzle-orm";
 import { getDocumentProxy } from "unpdf";
 import { db, renders, resumes, runs, versions } from "@/db";
-import { UserError } from "@/lib/ai/client";
+import { UserError } from "@/lib/ai/errors";
 import { applyToOriginal } from "./original-layout";
 import { docxToPdf } from "./pdf";
 import { renderTemplate } from "./templates";

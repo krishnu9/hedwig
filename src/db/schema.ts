@@ -26,7 +26,7 @@ export const session = pgTable("session", {
   userId: text("user_id").notNull().references(() => user.id, { onDelete: "cascade" }),
   createdAt: createdAt(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
-});
+}, (t) => [index("session_by_user").on(t.userId)]);
 export const account = pgTable("account", {
   id: text("id").primaryKey(),
   accountId: text("account_id").notNull(),
@@ -41,7 +41,7 @@ export const account = pgTable("account", {
   password: text("password"),
   createdAt: createdAt(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
-});
+}, (t) => [index("account_by_user").on(t.userId)]);
 export const verification = pgTable("verification", {
   id: text("id").primaryKey(),
   identifier: text("identifier").notNull(),
@@ -67,7 +67,7 @@ export const resumes = pgTable("resumes", {
   status: text("status").$type<"parsing" | "ready" | "failed">().notNull().default("parsing"),
   error: text("error"),
   createdAt: createdAt(),
-}, (t) => [index("resumes_user").on(t.userId, t.createdAt)]);
+}, (t) => [index("resumes_user").on(t.userId, t.createdAt), index("resumes_profile").on(t.profileId)]);
 
 /* One source resume: a name, contact details, and the facts that point to it */
 export const profiles = pgTable("profiles", {
@@ -106,8 +106,10 @@ export const jobs = pgTable("jobs", {
   analysis: jsonb("analysis").$type<JobAnalysis>(),
   gaps: jsonb("gaps").$type<GapReport>(),
   confirmedSkills: jsonb("confirmed_skills").$type<string[]>().notNull().default([]),
+  /** when it was last sent to be read */
+  queuedAt: timestamp("queued_at", { withTimezone: true }).notNull().defaultNow(),
   createdAt: createdAt(),
-}, (t) => [index("jobs_user").on(t.userId, t.createdAt)]);
+}, (t) => [index("jobs_user").on(t.userId, t.createdAt), index("jobs_profile").on(t.profileId)]);
 
 /** What a run was tailored to. The job itself may since have been read again or compared with another resume. */
 export type RunBasis = { analysis: JobAnalysis; gaps: GapReport; confirmedSkills: string[] };
@@ -126,10 +128,12 @@ export const runs = pgTable("runs", {
   error: text("error"),
   progress: jsonb("progress").$type<Progress>().notNull().default([]),
   snapshot: jsonb("snapshot").$type<FactsSnapshot>().notNull(),
+  /** the attempt working on it. If a worker stalls and another takes over, the first one's results are ignored. */
+  claim: text("claim"),
   inputTokens: integer("input_tokens").notNull().default(0),
   outputTokens: integer("output_tokens").notNull().default(0),
   createdAt: createdAt(),
-}, (t) => [index("runs_user").on(t.userId, t.createdAt)]);
+}, (t) => [index("runs_user").on(t.userId, t.createdAt), index("runs_job").on(t.jobId, t.createdAt)]);
 
 /* One row per draft, revision or manual edit */
 export const versions = pgTable("versions", {
@@ -164,6 +168,12 @@ export const renders = pgTable("renders", {
   pages: integer("pages").notNull(),
   notes: jsonb("notes").$type<string[]>().notNull().default([]),
 }, (t) => [uniqueIndex("renders_version_layout").on(t.versionId, t.layout)]);
+
+/* When each background program last said it was running */
+export const heartbeats = pgTable("heartbeats", {
+  name: text("name").primaryKey(),
+  seenAt: timestamp("seen_at", { withTimezone: true }).notNull().defaultNow(),
+});
 
 /* Counts toward daily limits. Kept apart so deleting a job does not hand back its cost. */
 export const usageEvents = pgTable("usage_events", {

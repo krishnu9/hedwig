@@ -5,7 +5,7 @@ import { z } from "zod";
 
 /* A local stand-in for the Claude API: checks what the app sends and how it reads each kind of answer. */
 type Reply = { status?: number; stop?: string; text?: string };
-let server: Server, replies: Reply[] = [], bodies: Record<string, any>[] = [], betas: string[] = [];
+let server: Server, replies: Reply[] = [], bodies: Record<string, unknown>[] = [], betas: string[] = [];
 let call: typeof import("@/lib/ai/client").callAgent;
 
 beforeAll(async () => {

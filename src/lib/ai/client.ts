@@ -1,10 +1,10 @@
+import { log } from "@/lib/log";
 import { AI } from "./config";
 import { UserError } from "./errors";
 import { askApi } from "./providers/api";
 import { askCli } from "./providers/cli";
 import type { Call } from "./providers/types";
 
-export { UserError } from "./errors";
 export type { Usage } from "./providers/types";
 
 /** One agent call that returns validated data. Bad output is retried once. */
@@ -18,6 +18,6 @@ export async function callAgent<T>(call: Call<T>): Promise<T> {
     if (r.success) return r.data;
     last = r.error.message;
   }
-  console.error(`${call.agent}: ${last}`);
+  log.error("Unusable answer twice", undefined, { agent: call.agent, reason: last });
   throw new UserError("Claude's answer was incomplete twice in a row. Try again.");
 }

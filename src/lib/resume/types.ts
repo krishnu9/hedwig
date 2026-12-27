@@ -1,3 +1,6 @@
+export const MAX_FILE = 5 * 1024 * 1024;
+export const FILE_TOO_LARGE = "That file is over 5 MB. Save a smaller version and try again.";
+
 export type Contact = { name: string; email: string; phone: string; location: string; links: string[] };
 
 export type FactKind = "summary" | "experience" | "project" | "bullet" | "skill" | "education" | "certification";

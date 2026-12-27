@@ -1,6 +1,6 @@
 "use client";
 import { useRouter } from "next/navigation";
-import { startTransition, useActionState, useEffect, useState, useTransition } from "react";
+import { startTransition, useActionState, useEffect, useId, useState, useTransition } from "react";
 import type { Result } from "@/app/actions";
 
 type Action = (prev: Result, form: FormData) => Promise<Result>;
@@ -11,7 +11,7 @@ export function ActionForm({ action, submit, busy, quiet, children, onDone, afte
 }) {
   const [state, run, pending] = useActionState(async (p: Result, f: FormData) => { const r = await action(p, f); if (r?.ok) onDone?.(); return r ?? {}; }, {});
   return (
-    <form className="stack" onSubmit={(e) => { e.preventDefault(); const f = new FormData(e.currentTarget); startTransition(() => run(f)); }}>
+    <form className="stack" method="post" onSubmit={(e) => { e.preventDefault(); const f = new FormData(e.currentTarget); startTransition(() => run(f)); }}>
       {children}
       <div className="row">
         <button className={quiet ? "btn" : "btn btn--primary"} type="submit" disabled={pending} aria-busy={pending}>{pending ? busy : submit}</button>
@@ -23,7 +23,7 @@ export function ActionForm({ action, submit, busy, quiet, children, onDone, afte
 }
 
 export function Field({ label, name, help, ...rest }: { label: string; name: string; help?: string } & React.InputHTMLAttributes<HTMLInputElement>) {
-  const id = `f-${name}`;
+  const id = useId();
   return <div className="field"><label htmlFor={id}>{label}</label><input className="input" id={id} name={name} aria-describedby={help ? `${id}-h` : undefined} {...rest} />{help && <span className="quiet" id={`${id}-h`}>{help}</span>}</div>;
 }
 
@@ -35,8 +35,26 @@ export function ResumePicker({ resumes, chosen, label }: { resumes: { id: string
   );
 }
 
+/** A file input that says at once when the file is too large, instead of after a long upload. */
+export function FileField({ label, help, maxBytes, tooLarge, ...rest }: { label: string; help: string; maxBytes: number; tooLarge: string } & React.InputHTMLAttributes<HTMLInputElement>) {
+  const id = useId();
+  const [error, setError] = useState("");
+  const check = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const message = (e.target.files?.[0]?.size ?? 0) > maxBytes ? tooLarge : "";
+    e.target.setCustomValidity(message);
+    setError(message);
+  };
+  return (
+    <div className="field">
+      <label htmlFor={id}>{label}</label>
+      <input className="input" id={id} type="file" onChange={check} aria-invalid={!!error} aria-describedby={`${id}-h`} {...rest} />
+      <span className={error ? "help help--error" : "quiet"} id={`${id}-h`} role={error ? "alert" : undefined}>{error || help}</span>
+    </div>
+  );
+}
+
 /** Asks once more in place before doing something that cannot be undone. */
-export function Confirm({ label, question, yes, action }: { label: string; question: string; yes: string; action: () => Promise<Result | void> }) {
+export function Confirm({ label, question, yes, action }: { label: string; question: string; yes: string; action: () => Promise<Result> }) {
   const [asking, ask] = useState(false);
   const [error, setError] = useState("");
   const [pending, start] = useTransition();
@@ -44,7 +62,7 @@ export function Confirm({ label, question, yes, action }: { label: string; quest
   return (
     <span className="row" role="group" aria-label={question}>
       <span className="quiet">{error || question}</span>
-      <button type="button" className="link" autoFocus disabled={pending} onClick={() => start(async () => { const r = await action(); if (r?.error) setError(r.error); else ask(false); })}>{yes}</button>
+      <button type="button" className="link" autoFocus disabled={pending} onClick={() => start(async () => { const r = await action(); if (r.error) setError(r.error); else ask(false); })}>{yes}</button>
       <button type="button" className="link" disabled={pending} onClick={() => ask(false)}>Keep it</button>
     </span>
   );

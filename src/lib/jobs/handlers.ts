@@ -1,11 +1,13 @@
 import { and, eq, inArray, isNull, sql } from "drizzle-orm";
-import { db, facts, jobs, profiles, resumes, reviews, runs, versions, type Progress } from "@/db";
+import { db, facts, jobs, profiles, resumes, reviews, runs, session, usageEvents, verification, versions, type Progress } from "@/db";
 import { judgeKeywords, judgeManager, judgeRecruiter, judgeTruth, judgeWriting } from "@/lib/ai/agents/judges";
 import { analyzeJob, findGaps, parseResume } from "@/lib/ai/agents/readers";
 import { reviseResume, writeResume, type WriterInput } from "@/lib/ai/agents/writer";
-import { UserError, type Usage } from "@/lib/ai/client";
+import type { Usage } from "@/lib/ai/client";
+import { UserError } from "@/lib/ai/errors";
 import { AI } from "@/lib/ai/config";
 import { JUDGES, keywordTargets, type Review } from "@/lib/ai/judging";
+import { log } from "@/lib/log";
 import { NotTruthful, tailor } from "@/lib/pipeline";
 import { findRole, freeName, getSnapshot, roleOf } from "@/lib/profile";
 import { atsReview } from "@/lib/resume/ats-check";
@@ -16,13 +18,16 @@ import { readJobLink } from "./ingest";
 
 const explain = (e: unknown, what: string) => {
   if (e instanceof UserError) return e.message;
-  console.error(what, e);
+  log.error(`Failed while ${what}`, e);
   return `Something went wrong while ${what}. Try again.`;
 };
 
+/** Thrown when another attempt has taken over this work, or it was deleted. Whatever this one still does must not be saved. */
+class Superseded extends Error {}
+
 export async function handleParse(id: string) {
   const [r] = await db.select().from(resumes).where(eq(resumes.id, id));
-  if (!r || r.status !== "parsing") return;
+  if (r?.status !== "parsing") return;
   try {
     const lines = await readLines(r.file, r.kind);
     const parsed = toFacts(await parseResume(lines), lines);
@@ -30,7 +35,9 @@ export async function handleParse(id: string) {
       throw new UserError("No experience or education was found. Check that this file is a resume.");
     }
     await db.transaction(async (tx) => {
-      let profileId = r.profileId;
+      const [now] = await tx.select({ status: resumes.status, profileId: resumes.profileId }).from(resumes).where(eq(resumes.id, id)).for("update");
+      if (now?.status !== "parsing") throw new Superseded();
+      let profileId = now.profileId;
       if (profileId) {
         // A new file for this resume replaces its lines. Shared skills stay, and follow their position if it is still there.
         const mine = and(eq(facts.userId, r.userId), eq(facts.profileId, profileId));
@@ -53,13 +60,15 @@ export async function handleParse(id: string) {
       await tx.update(resumes).set({ status: "ready", parsed, profileId, error: null }).where(eq(resumes.id, id));
     });
   } catch (e) {
-    await db.update(resumes).set({ status: "failed", error: explain(e, "reading your resume") }).where(eq(resumes.id, id));
+    if (e instanceof Superseded) return;
+    await db.update(resumes).set({ status: "failed", error: explain(e, "reading your resume") }).where(and(eq(resumes.id, id), eq(resumes.status, "parsing")));
   }
 }
 
 export async function handleAnalyze(id: string) {
   const [j] = await db.select().from(jobs).where(eq(jobs.id, id));
-  if (!j || j.status !== "analyzing") return;
+  if (j?.status !== "analyzing") return;
+  const mine = and(eq(jobs.id, id), eq(jobs.status, "analyzing")); // not if another attempt already finished it
   try {
     const snap = await getSnapshot(j.userId, j.profileId);
     if (!snap) throw new UserError("The resume for this job was deleted. Choose another one.");
@@ -72,9 +81,9 @@ export async function handleAnalyze(id: string) {
     const analysis = j.analysis && !j.gaps ? j.analysis : await analyzeJob(rawText);
     if (!analysis.isJobPosting || !analysis.requirements.length) throw new UserError("This does not read like a job description. Paste the full text of the posting.");
     const gaps = await findGaps(analysis, snap);
-    await db.update(jobs).set({ analysis, gaps, status: "ready", error: null }).where(eq(jobs.id, id));
+    await db.update(jobs).set({ analysis, gaps, status: "ready", error: null }).where(mine);
   } catch (e) {
-    await db.update(jobs).set({ status: "failed", error: explain(e, "reading the job") }).where(eq(jobs.id, id));
+    await db.update(jobs).set({ status: "failed", error: explain(e, "reading the job") }).where(mine);
   }
 }
 
@@ -83,13 +92,18 @@ export async function handleGenerate(id: string) {
   if (!row || !["queued", "running"].includes(row.runs.status)) return;
   const { runs: run, jobs: job } = row;
   const { analysis, gaps, confirmedSkills } = run.basis ?? { analysis: job.analysis!, gaps: job.gaps!, confirmedSkills: job.confirmedSkills };
+  const claim = crypto.randomUUID();
+  const mine = and(eq(runs.id, id), eq(runs.claim, claim));
   const usage: Usage = { input: 0, output: 0 };
   const progress: Progress = [];
   // Parallel judges report progress at the same time; writes go out one after another so the newest wins.
   let queue: Promise<unknown> = Promise.resolve();
   const save = () => {
     const copy = structuredClone(progress);
-    queue = queue.then(() => db.update(runs).set({ progress: copy, inputTokens: usage.input, outputTokens: usage.output }).where(eq(runs.id, id)));
+    queue = queue.then(async () => {
+      const saved = await db.update(runs).set({ progress: copy, inputTokens: usage.input, outputTokens: usage.output }).where(mine).returning({ id: runs.id });
+      if (!saved.length) throw new Superseded();
+    });
     return queue;
   };
   const step = async <T,>(name: string, fn: () => Promise<T>, note?: (v: T) => string): Promise<T> => {
@@ -100,8 +114,8 @@ export async function handleGenerate(id: string) {
     catch (e) { p.state = "failed"; throw e; } finally { await save(); }
   };
   try {
+    await db.update(runs).set({ status: "running", claim }).where(eq(runs.id, id));
     await db.delete(versions).where(eq(versions.runId, id)); // leftovers if a restart interrupted this run
-    await db.update(runs).set({ status: "running" }).where(eq(runs.id, id));
     const layout = run.layout as Layout;
     const input: WriterInput = { job: analysis, snap: run.snapshot, targets: keywordTargets(analysis, gaps, confirmedSkills) };
     const ids = new Map<number, string>();
@@ -131,13 +145,15 @@ export async function handleGenerate(id: string) {
     });
     await queue;
     await db.transaction(async (tx) => {
+      const done = await tx.update(runs).set({ status: "done", error: null, inputTokens: usage.input, outputTokens: usage.output }).where(mine).returning({ id: runs.id });
+      if (!done.length) throw new Superseded();
       await tx.update(versions).set({ chosen: true }).where(eq(versions.id, ids.get(best.round)!));
-      await tx.update(runs).set({ status: "done", inputTokens: usage.input, outputTokens: usage.output }).where(eq(runs.id, id));
     });
   } catch (e) {
     await queue.catch(() => {});
+    if (e instanceof Superseded) return;
     const error = e instanceof NotTruthful ? "No version passed the truthfulness check, so nothing was kept. Check that your profile lists your experience in full, then try again." : explain(e, "tailoring your resume");
-    await db.update(runs).set({ status: "failed", error }).where(eq(runs.id, id));
+    await db.update(runs).set({ status: "failed", error }).where(mine);
   }
 }
 
@@ -146,6 +162,13 @@ export async function failStale() {
   const old = sql`now() - interval '1 minute' * ${AI.jobMinutes + 10}`;
   const error = "This stopped unexpectedly. Try again.";
   await db.update(runs).set({ status: "failed", error }).where(and(inArray(runs.status, ["queued", "running"]), sql`${runs.createdAt} < ${old}`));
-  await db.update(jobs).set({ status: "failed", error }).where(and(eq(jobs.status, "analyzing"), sql`${jobs.createdAt} < ${old}`));
+  await db.update(jobs).set({ status: "failed", error }).where(and(eq(jobs.status, "analyzing"), sql`${jobs.queuedAt} < ${old}`));
   await db.update(resumes).set({ status: "failed", error }).where(and(eq(resumes.status, "parsing"), sql`${resumes.createdAt} < ${old}`));
+}
+
+/** Removes records with no further use: old usage counts, and sign-ins that have run out. */
+export async function cleanUp() {
+  await db.delete(usageEvents).where(sql`${usageEvents.createdAt} < now() - interval '30 days'`);
+  await db.delete(session).where(sql`${session.expiresAt} < now()`);
+  await db.delete(verification).where(sql`${verification.expiresAt} < now()`);
 }

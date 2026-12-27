@@ -1,6 +1,6 @@
 import { and, asc, desc, eq, gte, isNull, or, sql } from "drizzle-orm";
 import { db, facts, jobs, profiles, resumes, usageEvents, type Tx } from "@/db";
-import { UserError } from "@/lib/ai/client";
+import { UserError } from "@/lib/ai/errors";
 import type { Fact, FactMeta, FactsSnapshot } from "@/lib/resume/types";
 
 type Role = NonNullable<FactMeta["role"]>;

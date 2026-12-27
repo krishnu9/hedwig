@@ -8,15 +8,20 @@ import { Check, Open } from "./icons";
 export function Progress({ id, initial }: { id: string; initial: Steps }) {
   const [steps, set] = useState(initial);
   const router = useRouter();
+  const [attempt, again] = useState(0);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a new attempt opens a new connection
   useEffect(() => {
+    let retry: ReturnType<typeof setTimeout> | undefined;
     const es = new EventSource(`/api/runs/${id}/events`);
+    // The browser reconnects after a dropped connection, but gives up for good after an error page, such as during a restart.
+    es.onerror = () => { if (es.readyState === EventSource.CLOSED) retry = setTimeout(() => again((n) => n + 1), 5000); };
     es.onmessage = (e) => {
       const d = JSON.parse(e.data) as { status: string; progress: Steps };
       set(d.progress);
       if (d.status === "done" || d.status === "failed") { es.close(); router.refresh(); }
     };
-    return () => es.close();
-  }, [id, router]);
+    return () => { es.close(); clearTimeout(retry); };
+  }, [id, router, attempt]);
   return (
     <ol className="steps" aria-live="polite">
       {!steps.length && <li><span className="spin" /><span>Waiting to start</span></li>}
@@ -35,6 +40,7 @@ export function Preview({ id, version, layouts, initial }: { id: string; version
   const change = (l: string) => { setLayout(l); setPages(1); setState("loading"); };
   const loaded = (p: number) => { if (p === 1) setState("ok"); if (p < 6) setPages((n) => (n === p ? p + 1 : n)); };
   // An image can finish before React attaches onLoad, so page 1 is also checked when it mounts.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: "loaded" only sets state, and a stable function keeps React from calling this on every render
   const first = useCallback((el: HTMLImageElement | null) => { if (el?.complete && el.naturalWidth) loaded(1); }, []);
   const file = (f: string) => `/api/runs/${id}/file?layout=${layout}&format=${f}`;
   return (

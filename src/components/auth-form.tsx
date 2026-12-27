@@ -24,7 +24,7 @@ export function AuthForm({ mode }: { mode: "in" | "up" }) {
     router.refresh();
   }
   return (
-    <form className="stack" onSubmit={submit}>
+    <form className="stack" method="post" onSubmit={submit}>
       {mode === "up" && <Field label="Your name" name="name" autoComplete="name" required />}
       <Field label="Email" name="email" type="email" autoComplete="email" required />
       <Field label="Password" name="password" type="password" minLength={mode === "up" ? 10 : undefined} autoComplete={mode === "in" ? "current-password" : "new-password"} required help={mode === "up" ? "At least 10 characters" : undefined} />

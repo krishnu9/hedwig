@@ -28,6 +28,76 @@ test("signed-out visitors reach nothing", async ({ page, request }) => {
   expect((await request.get("/api/runs/x/file?format=pdf")).status()).toBe(404);
 });
 
+test("health check reports the database and the worker", async ({ request }) => {
+  await expect.poll(async () => (await request.get("/api/health")).json()).toEqual({ ok: true, database: true, worker: true });
+});
+
+test("pages carry a script policy that the app itself keeps to", async ({ page }) => {
+  const blocked: string[] = [];
+  page.on("console", (m) => { if (/Content Security Policy/i.test(m.text())) blocked.push(m.text()); });
+  const r = await page.goto("/sign-in");
+  expect(r!.headers()["content-security-policy"]).toMatch(/script-src 'self' 'nonce-[^']+' 'strict-dynamic';/);
+  expect(r!.headers()).not.toHaveProperty("x-powered-by");
+  expect(await page.evaluate(() => { const s = document.createElement("div"); s.innerHTML = "<img src=x onerror='window.hacked=1'>"; document.body.append(s); return new Promise((ok) => setTimeout(() => ok("hacked" in window), 300)); })).toBe(false);
+  blocked.length = 0; // that one was meant to be blocked
+  await signUp(page, mail("policy"));
+  await expect(page.getByRole("heading", { name: "Start with your current resume" })).toBeVisible();
+  expect(blocked).toEqual([]);
+});
+
+test("a password can be changed, which signs out other devices", async ({ page, browser }) => {
+  const email = mail("password");
+  const signIn = async (p: Page, password: string) => { await p.goto("/sign-in"); await p.getByLabel("Email").fill(email); await p.getByLabel("Password").fill(password); await p.getByRole("button", { name: "Sign in" }).click(); };
+  await signUp(page, email);
+  await expect(page.getByRole("heading", { name: "Start with your current resume" })).toBeVisible();
+  const other = await (await browser.newContext()).newPage();
+  await signIn(other, "a-long-password");
+  await expect(other.getByRole("heading", { name: "No applications yet" })).toBeVisible();
+  const change = async (current: string) => { await page.getByLabel("Current password").fill(current); await page.getByLabel("New password").fill("another-password"); await page.getByRole("button", { name: "Change password" }).click(); };
+  await page.goto("/account");
+  await change("wrong-password");
+  await expect(page.getByText("The current password is not right.")).toBeVisible();
+  await change("a-long-password");
+  await expect(page.getByText("Saved.")).toBeVisible();
+  await shot(page, "13-account");
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "Account", exact: true })).toBeVisible();
+  await other.goto("/account");
+  await expect(other).toHaveURL(/sign-in/);
+  await signIn(other, "another-password");
+  await expect(other.getByRole("heading", { name: "No applications yet" })).toBeVisible();
+});
+
+test("too large a file is refused before it is sent", async ({ page }) => {
+  await signUp(page, mail("large"));
+  await page.getByLabel("Resume file").setInputFiles({ name: "big.pdf", mimeType: "application/pdf", buffer: Buffer.alloc(7 * 1024 * 1024) });
+  await expect(page.getByText("That file is over 5 MB.")).toBeVisible();
+});
+
+test("starting or editing in two tabs at once happens only once", async ({ page, context }) => {
+  await signUp(page, mail("twice"));
+  await page.getByLabel("Resume file").setInputFiles({ name: "cv.docx", mimeType: "application/octet-stream", buffer: await sampleDocx() });
+  await page.getByRole("button", { name: "Read my resume" }).click();
+  await expect(page.getByRole("heading", { name: "Your resumes" })).toBeVisible({ timeout: 30_000 });
+  await page.goto("/applications/new");
+  await page.getByLabel("Job description or link").fill(SAMPLE_JOB);
+  await page.getByRole("button", { name: "Read this job" }).click();
+  await expect(page.getByRole("button", { name: "Tailor my resume" })).toBeVisible({ timeout: 30_000 });
+  const job = page.url();
+  const second = await context.newPage();
+  await second.goto(job);
+  const tabs = [page, second];
+  await Promise.all(tabs.map((p) => p.getByRole("button", { name: "Tailor my resume" }).click()));
+  await expect.poll(() => tabs.filter((p) => /\/runs\//.test(p.url())).length).toBeGreaterThan(0);
+  await page.goto(job);
+  await expect(page.locator("a[href^='/runs/']")).toHaveCount(1);
+  const run = (await page.locator("a[href^='/runs/']").getAttribute("href"))!;
+  for (const p of tabs) { await p.goto(run); await expect(p.getByText(/judges passed/)).toBeVisible({ timeout: 60_000 }); }
+  for (const [i, p] of tabs.entries()) { await p.getByRole("button", { name: /^Edit: Mentored 3/ }).click(); await p.getByLabel("Line", { exact: true }).fill(`Mentored engineers, tab ${i}.`); }
+  await Promise.all(tabs.map((p) => p.getByRole("button", { name: "Save line" }).click()));
+  await expect.poll(async () => (await Promise.all(tabs.map((p) => p.getByText("changed in another tab").count()))).reduce((a, b) => a + b)).toBe(1);
+});
+
 test("from upload to download", async ({ page, browser }) => {
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));

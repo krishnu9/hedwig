@@ -1,6 +1,7 @@
 import { chosenVersion, ownRun } from "@/lib/access";
-import { UserError } from "@/lib/ai/client";
+import { UserError } from "@/lib/ai/errors";
 import { currentUser } from "@/lib/auth";
+import { log } from "@/lib/log";
 import { renderVersion } from "@/lib/resume/render";
 import { isLayout } from "@/lib/resume/types";
 
@@ -23,7 +24,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
     } });
   } catch (e) {
     if (e instanceof UserError) return new Response(e.message, { status: 409 });
-    console.error(e);
+    log.error("Making a file failed", e, { run: run.id, layout });
     return new Response("The file could not be made. Try again.", { status: 500 });
   }
 }

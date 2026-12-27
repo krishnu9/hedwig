@@ -84,7 +84,7 @@ export function findGaps(job: JobAnalysis, snap: FactsSnapshot): GapReport {
   return out;
 }
 
-function compose({ job, snap, targets }: WriterInput, flawed: boolean): ResumeContent {
+function compose({ snap, targets }: WriterInput, flawed: boolean): ResumeContent {
   const hits = (t: string) => targets.supported.filter((k) => countKeyword(t, k)).length;
   const kids = (id: string): Line[] => snap.facts.filter((f) => f.parentId === id && f.kind === "bullet")
     .sort((a, b) => hits(b.text) - hits(a.text)).slice(0, 5).map((f) => ({ text: f.text, factIds: [f.id] }));

@@ -1,4 +1,4 @@
-import { desc, eq } from "drizzle-orm";
+import { desc, eq, inArray } from "drizzle-orm";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { db, jobs, profiles, runs } from "@/db";
@@ -8,11 +8,15 @@ export const metadata: Metadata = { title: "Applications" };
 const RUN = { queued: "Tailoring", running: "Tailoring", done: "Resume ready", failed: "Tailoring failed" };
 const JOB = { analyzing: "Reading the job", ready: "Ready to tailor", failed: "Could not read the job" };
 
-export default async function Page() {
+const PER_PAGE = 50;
+
+export default async function Page({ searchParams }: { searchParams: Promise<{ page?: string }> }) {
   const u = await requireUser();
-  const list = await db.select({ id: jobs.id, status: jobs.status, analysis: jobs.analysis, url: jobs.url, createdAt: jobs.createdAt, resume: profiles.name }).from(jobs).leftJoin(profiles, eq(profiles.id, jobs.profileId)).where(eq(jobs.userId, u.id)).orderBy(desc(jobs.createdAt)).limit(200);
-  const all = await db.select({ id: runs.id, jobId: runs.jobId, status: runs.status }).from(runs).where(eq(runs.userId, u.id)).orderBy(desc(runs.createdAt));
-  if (!list.length) return (
+  const page = Math.min(10_000, Math.max(1, Math.floor(Number((await searchParams).page)) || 1));
+  const found = await db.select({ id: jobs.id, status: jobs.status, analysis: jobs.analysis, url: jobs.url, createdAt: jobs.createdAt, resume: profiles.name }).from(jobs).leftJoin(profiles, eq(profiles.id, jobs.profileId)).where(eq(jobs.userId, u.id)).orderBy(desc(jobs.createdAt), desc(jobs.id)).limit(PER_PAGE + 1).offset((page - 1) * PER_PAGE);
+  const list = found.slice(0, PER_PAGE), more = found.length > PER_PAGE;
+  const all = await db.select({ id: runs.id, jobId: runs.jobId, status: runs.status }).from(runs).where(inArray(runs.jobId, list.map((j) => j.id))).orderBy(desc(runs.createdAt));
+  if (!list.length && page === 1) return (
     <main className="container page"><div className="stack page--narrow">
       <h1>No applications yet</h1>
       <p>Each job you tailor for is kept here with its resume, so you can come back to it before an interview.</p>
@@ -36,6 +40,12 @@ export default async function Page() {
           );
         })}</tbody>
       </table>
+      {(page > 1 || more) && (
+        <nav className="row" aria-label="Pages">
+          {page > 1 && <Link className="btn" href={page === 2 ? "/applications" : `/applications?page=${page - 1}`}>Newer</Link>}
+          {more && <Link className="btn" href={`/applications?page=${page + 1}`}>Older</Link>}
+        </nav>
+      )}
     </main>
   );
 }
