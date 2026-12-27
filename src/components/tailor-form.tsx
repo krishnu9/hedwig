@@ -35,7 +35,7 @@ export function TailorForm({ action, questions, confirmed, roles, looks, canKeep
     <ActionForm action={action} submit="Tailor my resume" busy="Starting">
       {questions.length > 0 && (
         <section className="stack">
-          <div><h2>Do you have these?</h2><p>The job asks for them and your profile does not mention them. A yes is saved to your profile. Anything left at no stays off the resume.</p></div>
+          <div><h2>Do you have these?</h2><p>The job asks for them and this resume does not mention them. A yes is saved for all your resumes. Anything left at no stays off the resume.</p></div>
           <div>{questions.map((q, i) => <Gap key={q.skill} q={q} i={i} roles={roles} known={confirmed.includes(q.skill)} />)}</div>
         </section>
       )}
@@ -44,7 +44,7 @@ export function TailorForm({ action, questions, confirmed, roles, looks, canKeep
         <div className="picks" role="radiogroup" aria-label="Resume look">
           <div className="pick">
             <input type="radio" id="l-original" name="layout" value="original" disabled={!canKeep} defaultChecked={canKeep} />
-            <label htmlFor="l-original"><span className="pick__blank">Your own Word file</span><strong>Original layout</strong>{canKeep ? "Your fonts, spacing and order, with new wording." : "Needs a Word upload. Yours is a PDF."}</label>
+            <label htmlFor="l-original"><span className="pick__blank">Your own Word file</span><strong>Original layout</strong>{canKeep ? "Your fonts, spacing and order, with new wording." : "Needs a Word upload. This one is a PDF."}</label>
           </div>
           {looks.map((l, i) => (
             <div className="pick" key={l.id}>

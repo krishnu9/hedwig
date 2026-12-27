@@ -1,4 +1,4 @@
-import { and, eq, inArray, sql } from "drizzle-orm";
+import { and, eq, inArray, isNull, sql } from "drizzle-orm";
 import { db, facts, jobs, profiles, resumes, reviews, runs, versions, type Progress } from "@/db";
 import { judgeKeywords, judgeManager, judgeRecruiter, judgeTruth, judgeWriting } from "@/lib/ai/agents/judges";
 import { analyzeJob, findGaps, parseResume } from "@/lib/ai/agents/readers";
@@ -7,7 +7,7 @@ import { UserError, type Usage } from "@/lib/ai/client";
 import { AI } from "@/lib/ai/config";
 import { JUDGES, keywordTargets, type Review } from "@/lib/ai/judging";
 import { NotTruthful, tailor } from "@/lib/pipeline";
-import { getSnapshot } from "@/lib/profile";
+import { findRole, freeName, getSnapshot, roleOf } from "@/lib/profile";
 import { atsReview } from "@/lib/resume/ats-check";
 import { pdfText, readLines, toFacts } from "@/lib/resume/parse";
 import { renderVersion } from "@/lib/resume/render";
@@ -30,21 +30,27 @@ export async function handleParse(id: string) {
       throw new UserError("No experience or education was found. Check that this file is a resume.");
     }
     await db.transaction(async (tx) => {
-      // A new upload replaces what came from the old one. Skills the user confirmed stay.
-      const old = await tx.select().from(facts).where(eq(facts.userId, r.userId));
-      const have = new Set(parsed.facts.filter((f) => f.kind === "skill").map((f) => f.text.toLowerCase()));
-      const keep = old.filter((f) => f.source === "confirmed" && !have.has(f.text.toLowerCase()));
-      await tx.delete(facts).where(eq(facts.userId, r.userId));
-      const rows = [...parsed.facts, ...keep.map((f) => {
-        // Reattach a confirmed skill to the same position if it is still there.
-        const was = old.find((o) => o.id === f.parentId);
-        const now = was && parsed.facts.find((p) => p.kind === was.kind && p.text === was.text && p.meta.org === was.meta.org);
-        return { ...f, parentId: now?.id ?? null };
-      })];
-      await tx.insert(facts).values(rows.map((f, position) => ({ ...f, userId: r.userId, position })));
-      await tx.insert(profiles).values({ userId: r.userId, resumeId: r.id, contact: parsed.contact })
-        .onConflictDoUpdate({ target: profiles.userId, set: { resumeId: r.id, contact: parsed.contact } });
-      await tx.update(resumes).set({ status: "ready", parsed, error: null }).where(eq(resumes.id, id));
+      let profileId = r.profileId;
+      if (profileId) {
+        // A new file for this resume replaces its lines. Shared skills stay, and follow their position if it is still there.
+        const mine = and(eq(facts.userId, r.userId), eq(facts.profileId, profileId));
+        const old = await tx.select().from(facts).where(mine);
+        const shared = await tx.select().from(facts).where(and(eq(facts.userId, r.userId), isNull(facts.profileId)));
+        for (const s of shared) {
+          const was = old.find((o) => o.id === s.parentId);
+          const now = was && findRole(parsed.facts, roleOf(was));
+          if (now) await tx.update(facts).set({ parentId: now.id }).where(eq(facts.id, s.id));
+        }
+        await tx.delete(facts).where(mine);
+        await tx.update(profiles).set({ resumeId: r.id, contact: parsed.contact }).where(eq(profiles.id, profileId));
+      } else {
+        const taken = await tx.select({ name: profiles.name }).from(profiles).where(eq(profiles.userId, r.userId));
+        const name = freeName(r.filename.replace(/\.(docx|pdf)$/i, ""), taken.map((t) => t.name));
+        const [p] = await tx.insert(profiles).values({ userId: r.userId, name, resumeId: r.id, contact: parsed.contact }).returning({ id: profiles.id });
+        profileId = p!.id;
+      }
+      await tx.insert(facts).values(parsed.facts.map((f, position) => ({ ...f, userId: r.userId, profileId, position })));
+      await tx.update(resumes).set({ status: "ready", parsed, profileId, error: null }).where(eq(resumes.id, id));
     });
   } catch (e) {
     await db.update(resumes).set({ status: "failed", error: explain(e, "reading your resume") }).where(eq(resumes.id, id));
@@ -55,14 +61,15 @@ export async function handleAnalyze(id: string) {
   const [j] = await db.select().from(jobs).where(eq(jobs.id, id));
   if (!j || j.status !== "analyzing") return;
   try {
-    const snap = await getSnapshot(j.userId);
-    if (!snap) throw new UserError("Upload your resume first.");
+    const snap = await getSnapshot(j.userId, j.profileId);
+    if (!snap) throw new UserError("The resume for this job was deleted. Choose another one.");
     let rawText = j.rawText;
     if (!rawText && j.url) {
       rawText = await readJobLink(j.url);
       await db.update(jobs).set({ rawText }).where(eq(jobs.id, id));
     }
-    const analysis = await analyzeJob(rawText);
+    // Choosing another resume clears only the comparison, so the posting is not read twice.
+    const analysis = j.analysis && !j.gaps ? j.analysis : await analyzeJob(rawText);
     if (!analysis.isJobPosting || !analysis.requirements.length) throw new UserError("This does not read like a job description. Paste the full text of the posting.");
     const gaps = await findGaps(analysis, snap);
     await db.update(jobs).set({ analysis, gaps, status: "ready", error: null }).where(eq(jobs.id, id));
@@ -75,6 +82,7 @@ export async function handleGenerate(id: string) {
   const [row] = await db.select().from(runs).innerJoin(jobs, eq(jobs.id, runs.jobId)).where(eq(runs.id, id));
   if (!row || !["queued", "running"].includes(row.runs.status)) return;
   const { runs: run, jobs: job } = row;
+  const { analysis, gaps, confirmedSkills } = run.basis ?? { analysis: job.analysis!, gaps: job.gaps!, confirmedSkills: job.confirmedSkills };
   const usage: Usage = { input: 0, output: 0 };
   const progress: Progress = [];
   // Parallel judges report progress at the same time; writes go out one after another so the newest wins.
@@ -94,8 +102,8 @@ export async function handleGenerate(id: string) {
   try {
     await db.delete(versions).where(eq(versions.runId, id)); // leftovers if a restart interrupted this run
     await db.update(runs).set({ status: "running" }).where(eq(runs.id, id));
-    const analysis = job.analysis!, layout = run.layout as Layout;
-    const input: WriterInput = { job: analysis, snap: run.snapshot, targets: keywordTargets(analysis, job.gaps!, job.confirmedSkills) };
+    const layout = run.layout as Layout;
+    const input: WriterInput = { job: analysis, snap: run.snapshot, targets: keywordTargets(analysis, gaps, confirmedSkills) };
     const ids = new Map<number, string>();
     const verdict = (r: Review) => `${r.score}${r.passed ? "" : ", needs work"}`;
 

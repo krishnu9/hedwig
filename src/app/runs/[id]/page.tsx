@@ -43,7 +43,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
   const edited = v.current.id !== v.reviewed.id;
   const reviews = JUDGE_NAMES.flatMap((n) => v.reviews.find((r) => r.judge === n) ?? []);
   const passed = reviews.filter((r) => r.passed).length;
-  const missing = keywordTargets(job.analysis!, job.gaps!, job.confirmedSkills).unsupported;
+  const missing = run.basis ? keywordTargets(run.basis.analysis, run.basis.gaps, run.basis.confirmedSkills).unsupported : [];
   const [src] = run.resumeId ? await db.select({ kind: resumes.kind }).from(resumes).where(eq(resumes.id, run.resumeId)) : [];
   const notes = (await db.select({ notes: renders.notes, layout: renders.layout }).from(renders).where(eq(renders.versionId, v.reviewed.id))).find((r) => r.layout === "original")?.notes ?? [];
   const reviewedText = new Map(linesOf(v.reviewed.content).map((l) => [l.id, l.text]));
@@ -58,7 +58,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
   return (
     <main className="container page">
       <div className="page__head">
-        <div><h1>{name || "Tailored resume"}</h1><p>{passed} of {reviews.length} judges passed this resume after {v.drafts === 1 ? "one draft" : `${v.drafts} drafts`}.</p></div>
+        <div><h1>{name || "Tailored resume"}</h1><p>{passed} of {reviews.length} judges passed this resume after {v.drafts === 1 ? "one draft" : `${v.drafts} drafts`}.{run.resumeName && ` Written from ${run.resumeName}.`}</p></div>
         {back}
       </div>
       <div className="result">

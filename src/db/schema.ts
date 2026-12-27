@@ -1,4 +1,4 @@
-import { boolean, customType, index, integer, jsonb, pgTable, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core";
+import { boolean, customType, index, integer, jsonb, pgTable, text, timestamp, uniqueIndex, type AnyPgColumn } from "drizzle-orm/pg-core";
 import type { Contact, FactMeta, FactsSnapshot, ResumeContent } from "@/lib/resume/types";
 import type { GapReport, JobAnalysis } from "@/lib/ai/schemas";
 import type { Finding, JudgeName } from "@/lib/ai/judging";
@@ -60,6 +60,8 @@ export const resumes = pgTable("resumes", {
   filename: text("filename").notNull(),
   kind: text("kind").$type<"docx" | "pdf">().notNull(),
   file: bytea("file").notNull(),
+  /** the profile this file belongs to; empty until a first upload has been read */
+  profileId: text("profile_id").references((): AnyPgColumn => profiles.id, { onDelete: "set null" }),
   /** what the file said when it was read, before any edits */
   parsed: jsonb("parsed").$type<FactsSnapshot>(),
   status: text("status").$type<"parsing" | "ready" | "failed">().notNull().default("parsing"),
@@ -67,27 +69,36 @@ export const resumes = pgTable("resumes", {
   createdAt: createdAt(),
 }, (t) => [index("resumes_user").on(t.userId, t.createdAt)]);
 
+/* One source resume: a name, contact details, and the facts that point to it */
 export const profiles = pgTable("profiles", {
-  userId: text("user_id").primaryKey().references(() => user.id, { onDelete: "cascade" }),
-  resumeId: text("resume_id").references(() => resumes.id, { onDelete: "set null" }),
+  id: id(),
+  userId: owner(),
+  name: text("name").notNull(),
+  /** the file it was last read from */
+  resumeId: text("resume_id").references((): AnyPgColumn => resumes.id, { onDelete: "set null" }),
   contact: jsonb("contact").$type<Contact>().notNull(),
-});
+  createdAt: createdAt(),
+}, (t) => [index("profiles_user").on(t.userId, t.createdAt)]);
 
 /* Everything known to be true about the user. The writer may only use these. */
 export const facts = pgTable("facts", {
   id: id(),
   userId: owner(),
+  /** empty for a skill the user confirmed, which counts for all their resumes */
+  profileId: text("profile_id").references(() => profiles.id, { onDelete: "cascade" }),
   parentId: text("parent_id"),
   kind: text("kind").$type<FactsSnapshot["facts"][number]["kind"]>().notNull(),
   source: text("source").$type<"resume" | "confirmed" | "edited">().notNull().default("resume"),
   text: text("text").notNull(),
   meta: jsonb("meta").$type<FactMeta>().notNull().default({}),
   position: integer("position").notNull(),
-}, (t) => [index("facts_user").on(t.userId, t.position)]);
+}, (t) => [index("facts_user").on(t.userId, t.position), index("facts_profile").on(t.profileId, t.position)]);
 
 export const jobs = pgTable("jobs", {
   id: id(),
   userId: owner(),
+  /** the resume it is tailored from; empty once that resume is deleted */
+  profileId: text("profile_id").references(() => profiles.id, { onDelete: "set null" }),
   url: text("url"),
   rawText: text("raw_text").notNull(),
   status: text("status").$type<"analyzing" | "ready" | "failed">().notNull().default("analyzing"),
@@ -98,6 +109,8 @@ export const jobs = pgTable("jobs", {
   createdAt: createdAt(),
 }, (t) => [index("jobs_user").on(t.userId, t.createdAt)]);
 
+/** What a run was tailored to. The job itself may since have been read again or compared with another resume. */
+export type RunBasis = { analysis: JobAnalysis; gaps: GapReport; confirmedSkills: string[] };
 export type Progress = { step: string; state: "running" | "done" | "failed"; note?: string }[];
 
 export const runs = pgTable("runs", {
@@ -105,6 +118,9 @@ export const runs = pgTable("runs", {
   userId: owner(),
   jobId: text("job_id").notNull().references(() => jobs.id, { onDelete: "cascade" }),
   resumeId: text("resume_id").references(() => resumes.id, { onDelete: "set null" }),
+  /** the source resume's name at the time */
+  resumeName: text("resume_name"),
+  basis: jsonb("basis").$type<RunBasis>(),
   layout: text("layout").notNull(),
   status: text("status").$type<"queued" | "running" | "done" | "failed">().notNull().default("queued"),
   error: text("error"),
