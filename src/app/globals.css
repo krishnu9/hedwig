@@ -6,10 +6,6 @@
 @import "./tokens.css";
 @import "./base.css" layer(base);
 
-@theme {
-  --font-display: "Schibsted Grotesk Variable", "Schibsted Grotesk", ui-sans-serif, sans-serif;
-  --font-body: "Instrument Sans Variable", "Instrument Sans", ui-sans-serif, sans-serif;
-}
 :root { --container: 1160px; --surface: var(--light); }
 
 @layer components {
@@ -20,6 +16,10 @@
   .bar__link { display: inline-flex; align-items: center; min-height: 44px; text-decoration: none; color: var(--color-ink-2); white-space: nowrap; }
   .bar__link:hover { text-decoration: underline; text-decoration-color: var(--color-accent); }
   .bar__link[aria-current] { color: var(--color-accent-deep); text-decoration: underline; }
+  main a:not(.btn) { text-decoration: underline; text-decoration-color: var(--color-accent); }
+  main a:not(.btn):hover { color: var(--color-accent-deep); }
+  h2 + p { margin-top: var(--space-xs); color: var(--color-ink-2); }
+  .notice > span { display: block; }
   .notice { background: var(--color-paper-3); padding: var(--space-xs) 0; font-size: var(--text-sm); }
   .page { padding-block: var(--space-xl) var(--space-3xl); display: grid; gap: var(--space-xl); }
   .page > * { min-width: 0; }
@@ -50,9 +50,9 @@
   .link:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
   .link:disabled { opacity: 0.55; cursor: not-allowed; }
 
-  .field { display: grid; gap: 6px; }
+  .field { display: grid; gap: var(--space-2xs); }
   .field > label, .label { font-weight: 500; font-size: var(--text-sm); }
-  .input { width: 100%; min-height: 40px; padding: 8px var(--space-sm); border: 1px solid var(--color-muted); border-radius: var(--radius-input); background: var(--surface); color: var(--color-ink); outline: 2px solid transparent; outline-offset: -3px; }
+  .input { width: 100%; min-height: 40px; padding: var(--space-xs) var(--space-sm); border: 1px solid var(--color-muted); border-radius: var(--radius-input); background: var(--surface); color: var(--color-ink); outline: 2px solid transparent; outline-offset: -3px; }
   .input:hover { background: var(--color-paper-2); }
   .input:focus-visible { outline-color: var(--color-focus); }
   .input[aria-invalid="true"] { border-color: var(--color-error); }
@@ -75,7 +75,7 @@
   .fact { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-xs) var(--space-md); align-items: start; }
   .fact__acts { display: flex; gap: var(--space-md); }
   .fact--head { font-weight: 500; }
-  .tag { display: inline-block; font-size: var(--text-sm); font-weight: 500; padding: 1px 8px; border-radius: var(--radius-pill); background: var(--color-accent-soft); color: var(--color-ink); white-space: nowrap; }
+  .tag { display: inline-block; font-size: var(--text-sm); font-weight: 500; padding: 1px var(--space-xs); border-radius: var(--radius-pill); background: var(--color-accent-soft); color: var(--color-ink); white-space: nowrap; }
   .tag--grey { background: transparent; box-shadow: inset 0 0 0 1px var(--color-muted); color: var(--color-ink-2); }
 
   /* job page */
@@ -135,7 +135,7 @@
     .ledger__row > :last-child::before { content: "From your profile: "; font-weight: 500; }
     .ledger__row > *, .ledger__owner { padding-inline: var(--space-md); }
     .table--jobs th, .table--jobs td:nth-child(3) { display: none; }
-    .fact { grid-template-columns: minmax(0, 1fr); }
+    .facts .fact { grid-template-columns: minmax(0, 1fr); }
   }
   @media (pointer: coarse) { .btn, .input, .seg label { min-height: 48px; } }
   @media (prefers-reduced-motion: reduce) { .btn { transition: none; } .spin { animation: none; border-color: var(--color-accent); } }

@@ -28,8 +28,8 @@
   --color-accent-soft: oklch(88% 0.08 160);
   --color-accent-ink: oklch(99% 0.006 160);
   --color-focus: oklch(45% 0.14 160);
-  --font-display: "Schibsted Grotesk", ui-sans-serif, sans-serif;
-  --font-body: "Instrument Sans", ui-sans-serif, sans-serif;
+  --font-display: "Schibsted Grotesk Variable", ui-sans-serif, sans-serif;
+  --font-body: "Instrument Sans Variable", ui-sans-serif, sans-serif;
   --font-outlier: "DM Mono", ui-monospace, monospace;
   --radius-card: 14px;
   --radius-input: 10px;
