@@ -1,0 +1,12 @@
+# Only the database, for running the app itself on this computer (npm run db:up). Matches DATABASE_URL in .env.example.
+name: resume-tailor-local
+services:
+  db:
+    image: postgres:16
+    restart: unless-stopped
+    environment: { POSTGRES_USER: resume, POSTGRES_DB: resume, POSTGRES_PASSWORD: resume }
+    ports: ["127.0.0.1:5432:5432"]
+    volumes: ["data:/var/lib/postgresql/data"]
+    healthcheck: { test: ["CMD", "pg_isready", "-U", "resume"], interval: 2s, retries: 15 }
+volumes:
+  data:

@@ -19,7 +19,7 @@ export default async function Layout({ children }: { children: React.ReactNode }
   return (
     <html lang="en">
       <body>
-        {AI.sample && <p className="notice"><span className="container">Sample mode: answers are canned, not from Claude. Set AI_MODE=live for real results.</span></p>}
+        {AI.sample && <p className="notice"><span className="container">Sample mode: answers are canned, not from Claude. Set AI_MODE to cli or live for real results.</span></p>}
         <Nav signedIn={!!user} />
         {children}
       </body>

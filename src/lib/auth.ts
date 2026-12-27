@@ -7,6 +7,7 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { db } from "@/db";
 import * as schema from "@/db/schema";
+import { AI } from "@/lib/ai/config";
 
 function inviteOk(given: string | null | undefined) {
   const want = process.env.INVITE_CODE;
@@ -22,8 +23,13 @@ export const auth = betterAuth({
   telemetry: { enabled: false },
   hooks: {
     before: createAuthMiddleware(async (ctx) => {
-      if (ctx.path.startsWith("/sign-up") && !inviteOk(ctx.headers?.get("x-invite-code"))) {
+      if (!ctx.path.startsWith("/sign-up")) return;
+      if (!inviteOk(ctx.headers?.get("x-invite-code"))) {
         throw new APIError("FORBIDDEN", { message: "That invite code is not right. Ask the person who runs this app for it." });
+      }
+      // A personal Claude plan may only serve its owner, so a copy that runs on one has a single account.
+      if (AI.mode === "cli" && (await db.select({ id: schema.user.id }).from(schema.user).limit(1)).length) {
+        throw new APIError("FORBIDDEN", { message: "This copy runs on one person's Claude plan and already has its account. Sign in instead." });
       }
     }),
   },

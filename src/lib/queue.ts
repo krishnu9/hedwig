@@ -1,4 +1,5 @@
 import { PgBoss } from "pg-boss";
+import { AI } from "./ai/config";
 
 export const QUEUES = { parse: "parse-resume", analyze: "analyze-job", generate: "generate-resume" } as const;
 
@@ -18,5 +19,5 @@ export function boss() {
 }
 
 export async function enqueue(queue: (typeof QUEUES)[keyof typeof QUEUES], id: string) {
-  await (await boss()).send(queue, { id });
+  await (await boss()).send(queue, { id }, { expireInSeconds: AI.jobMinutes * 60 });
 }

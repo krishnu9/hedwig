@@ -4,10 +4,11 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "concurrently -n web,worker \"next dev\" \"tsx watch --env-file-if-exists=.env src/worker.ts\"",
+    "dev": "concurrently -n web,worker \"next dev -H localhost\" \"tsx watch --env-file-if-exists=.env src/worker.ts\"",
     "build": "next build",
     "start": "next start",
     "worker": "tsx --env-file-if-exists=.env src/worker.ts",
+    "db:up": "docker compose -f docker-compose.local.yml up -d --wait",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "tsx --env-file-if-exists=.env src/db/migrate.ts",
     "set-password": "tsx --env-file-if-exists=.env scripts/set-password.ts",

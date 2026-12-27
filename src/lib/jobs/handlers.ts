@@ -4,6 +4,7 @@ import { judgeKeywords, judgeManager, judgeRecruiter, judgeTruth, judgeWriting }
 import { analyzeJob, findGaps, parseResume } from "@/lib/ai/agents/readers";
 import { reviseResume, writeResume, type WriterInput } from "@/lib/ai/agents/writer";
 import { UserError, type Usage } from "@/lib/ai/client";
+import { AI } from "@/lib/ai/config";
 import { JUDGES, keywordTargets, type Review } from "@/lib/ai/judging";
 import { NotTruthful, tailor } from "@/lib/pipeline";
 import { getSnapshot } from "@/lib/profile";
@@ -134,7 +135,7 @@ export async function handleGenerate(id: string) {
 
 /** Marks work that died with a worker as failed, so nobody waits on it forever. */
 export async function failStale() {
-  const old = sql`now() - interval '40 minutes'`;
+  const old = sql`now() - interval '1 minute' * ${AI.jobMinutes + 10}`;
   const error = "This stopped unexpectedly. Try again.";
   await db.update(runs).set({ status: "failed", error }).where(and(inArray(runs.status, ["queued", "running"]), sql`${runs.createdAt} < ${old}`));
   await db.update(jobs).set({ status: "failed", error }).where(and(eq(jobs.status, "analyzing"), sql`${jobs.createdAt} < ${old}`));
