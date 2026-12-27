@@ -1,5 +1,5 @@
 {
-  "id": "a9744105-8ea3-4126-a867-87696b61a90c",
+  "id": "b07e357d-8354-434a-aad8-0b1ad3dbd9bd",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -1130,6 +1130,12 @@
           "type": "text",
           "primaryKey": false,
           "notNull": true
+        },
+        "reviewed_id": {
+          "name": "reviewed_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
         },
         "chosen": {
           "name": "chosen",

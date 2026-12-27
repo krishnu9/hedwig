@@ -121,6 +121,8 @@ export const versions = pgTable("versions", {
   runId: text("run_id").notNull().references(() => runs.id, { onDelete: "cascade" }),
   round: integer("round").notNull(),
   origin: text("origin").$type<"draft" | "revision" | "stripped" | "edit">().notNull(),
+  /** for a manual edit: the version whose reviews still apply */
+  reviewedId: text("reviewed_id"),
   chosen: boolean("chosen").notNull().default(false),
   content: jsonb("content").$type<ResumeContent>().notNull(),
   createdAt: createdAt(),

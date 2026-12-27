@@ -1,0 +1,202 @@
+"use server";
+
+import { and, eq, inArray, max } from "drizzle-orm";
+import { revalidatePath } from "next/cache";
+import { headers } from "next/headers";
+import { redirect } from "next/navigation";
+import { db, facts, jobs, profiles, resumes, runs, user, versions } from "@/db";
+import { chosenVersion, ownJob, ownRun } from "@/lib/access";
+import { UserError } from "@/lib/ai/client";
+import { linesOf, mapLines } from "@/lib/ai/judging";
+import { auth, requireUser } from "@/lib/auth";
+import { checkUrl, MAX_CHARS, MIN_CHARS } from "@/lib/jobs/ingest";
+import { getSnapshot, withinLimit } from "@/lib/profile";
+import { enqueue, QUEUES } from "@/lib/queue";
+import { fileKind, MAX_FILE } from "@/lib/resume/parse";
+import { isLayout, type FactKind, type FactMeta } from "@/lib/resume/types";
+
+export type Result = { error?: string; ok?: boolean };
+const str = (f: FormData, k: string, limit = 500) => String(f.get(k) ?? "").trim().slice(0, limit);
+
+async function attempt(fn: () => Promise<void>): Promise<Result> {
+  try { await fn(); return { ok: true }; } catch (e) {
+    if (e instanceof UserError) return { error: e.message };
+    if ((e as { digest?: string }).digest?.startsWith("NEXT_")) throw e; // redirect
+    console.error(e);
+    return { error: "Something went wrong. Try again." };
+  }
+}
+const QUEUE_DOWN = "The app could not start this. Try again in a minute.";
+
+export async function uploadResume(_: Result, form: FormData): Promise<Result> {
+  const u = await requireUser();
+  return attempt(async () => {
+    const f = form.get("file");
+    if (!(f instanceof File) || !f.size) throw new UserError("Choose a file first.");
+    if (f.size > MAX_FILE) throw new UserError("That file is over 5 MB. Save a smaller version and try again.");
+    const file = Buffer.from(await f.arrayBuffer());
+    const kind = fileKind(file);
+    if (!kind) throw new UserError("That is not a Word (.docx) or PDF file. Older .doc files need to be saved as .docx first.");
+    const id = await withinLimit(u.id, "reads", async (tx) =>
+      (await tx.insert(resumes).values({ userId: u.id, filename: f.name.slice(0, 200), kind, file }).returning({ id: resumes.id }))[0]!.id);
+    await enqueue(QUEUES.parse, id).catch(async () => { await db.update(resumes).set({ status: "failed", error: QUEUE_DOWN }).where(eq(resumes.id, id)); });
+    revalidatePath("/profile");
+  });
+}
+
+export async function saveContact(_: Result, form: FormData): Promise<Result> {
+  const u = await requireUser();
+  return attempt(async () => {
+    const contact = {
+      name: str(form, "name"), email: str(form, "email"), phone: str(form, "phone"), location: str(form, "location"),
+      links: str(form, "links", 1000).split(/[\n,]+/).map((l) => l.trim()).filter(Boolean).slice(0, 8),
+    };
+    if (!contact.name) throw new UserError("Your name is needed at the top of the resume.");
+    if (!/^\S+@\S+\.\S+$/.test(contact.email)) throw new UserError("That email address looks incomplete. Write it as name@example.com.");
+    await db.update(profiles).set({ contact }).where(eq(profiles.userId, u.id));
+    revalidatePath("/profile");
+  });
+}
+
+const META = ["org", "location", "start", "end", "group"] as const;
+export async function saveFact(_: Result, form: FormData): Promise<Result> {
+  const u = await requireUser();
+  return attempt(async () => {
+    const text = str(form, "text", 2000);
+    if (!text) throw new UserError("Write something, or remove the line instead.");
+    const id = str(form, "id");
+    if (id) {
+      const mine = and(eq(facts.id, id), eq(facts.userId, u.id));
+      const [f] = await db.select().from(facts).where(mine);
+      if (!f) throw new UserError("That line no longer exists.");
+      const meta: FactMeta = { ...f.meta };
+      delete meta.check;
+      for (const k of META) if (form.has(k)) { const v = str(form, k); if (v) meta[k] = v; else delete meta[k]; }
+      await db.update(facts).set({ text, meta, source: f.source === "confirmed" ? "confirmed" : "edited" }).where(mine);
+    } else {
+      const kind = str(form, "kind") as FactKind, parentId = str(form, "parentId") || null;
+      if (!["bullet", "skill", "experience", "project", "education", "certification", "summary"].includes(kind)) throw new UserError("Unknown kind of line.");
+      if (parentId && !(await db.select({ id: facts.id }).from(facts).where(and(eq(facts.id, parentId), eq(facts.userId, u.id)))).length) throw new UserError("That position no longer exists.");
+      if (kind === "bullet" && !parentId) throw new UserError("Choose a position for this line.");
+      const meta: FactMeta = {};
+      for (const k of META) { const v = str(form, k); if (v) meta[k] = v; }
+      const [top] = await db.select({ n: max(facts.position) }).from(facts).where(eq(facts.userId, u.id));
+      await db.insert(facts).values({ userId: u.id, kind, parentId, text, meta, source: "edited", position: (top?.n ?? 0) + 1 });
+    }
+    revalidatePath("/profile");
+  });
+}
+
+export async function deleteFact(id: string): Promise<Result> {
+  const u = await requireUser();
+  return attempt(async () => {
+    await db.transaction(async (tx) => {
+      await tx.delete(facts).where(and(eq(facts.parentId, id), eq(facts.userId, u.id)));
+      await tx.delete(facts).where(and(eq(facts.id, id), eq(facts.userId, u.id)));
+    });
+    revalidatePath("/profile");
+  });
+}
+
+async function startAnalysis(id: string) {
+  await enqueue(QUEUES.analyze, id).catch(async () => { await db.update(jobs).set({ status: "failed", error: QUEUE_DOWN }).where(eq(jobs.id, id)); });
+}
+
+export async function createJob(_: Result, form: FormData): Promise<Result> {
+  const u = await requireUser();
+  return attempt(async () => {
+    const input = String(form.get("job") ?? "").trim();
+    if (!input) throw new UserError("Paste a job description or a link.");
+    const link = /^https?:\/\/\S+$/i.test(input) ? checkUrl(input).href : null;
+    if (!link && input.length < MIN_CHARS) throw new UserError("That is too short to be a job description. Paste the full text, or a link that starts with https://.");
+    if (!link && input.length > MAX_CHARS) throw new UserError("That is longer than a job description. Paste only the posting itself.");
+    if (!(await getSnapshot(u.id))) throw new UserError("Upload your resume on the Profile page first.");
+    const id = await withinLimit(u.id, "reads", async (tx) =>
+      (await tx.insert(jobs).values({ userId: u.id, url: link, rawText: link ? "" : input }).returning({ id: jobs.id }))[0]!.id);
+    await startAnalysis(id);
+    redirect(`/applications/${id}`);
+  });
+}
+
+/** Reads the job again, for a failed attempt or after profile changes. */
+export async function recheckJob(id: string): Promise<Result> {
+  const u = await requireUser();
+  return attempt(async () => {
+    const j = await ownJob(u.id, id);
+    if (!j) throw new UserError("That application no longer exists.");
+    if (j.status === "analyzing") return;
+    await withinLimit(u.id, "reads", (tx) => tx.update(jobs).set({ status: "analyzing", error: null, createdAt: new Date() }).where(eq(jobs.id, id)));
+    await startAnalysis(id);
+    revalidatePath(`/applications/${id}`);
+  });
+}
+
+export async function startRun(jobId: string, _: Result, form: FormData): Promise<Result> {
+  const u = await requireUser();
+  return attempt(async () => {
+    const job = await ownJob(u.id, jobId);
+    if (!job || job.status !== "ready" || !job.gaps) throw new UserError("This job is not ready yet.");
+    const layout = str(form, "layout");
+    if (!isLayout(layout)) throw new UserError("Choose a look for the resume.");
+    const [p] = await db.select({ resumeId: profiles.resumeId, kind: resumes.kind }).from(profiles).leftJoin(resumes, eq(resumes.id, profiles.resumeId)).where(eq(profiles.userId, u.id));
+    if (layout === "original" && p?.kind !== "docx") throw new UserError("Original layout needs a Word upload.");
+    const busy = await db.select({ id: runs.id }).from(runs).where(and(eq(runs.jobId, jobId), inArray(runs.status, ["queued", "running"])));
+    if (busy[0]) redirect(`/runs/${busy[0].id}`);
+
+    // Skills the user says they have become part of the profile, for this job and later ones.
+    const yes = job.gaps.questions.map((q, i) => ({ ...q, has: form.get(`gap.${i}`) === "yes", note: str(form, `note.${i}`), where: str(form, `where.${i}`) })).filter((q) => q.has);
+    for (const q of yes) if (!q.note) throw new UserError(`Write a few words on how you used ${q.skill}, so the resume can say something true about it.`);
+    const mine = await db.select().from(facts).where(eq(facts.userId, u.id));
+    const add = yes.filter((q) => !mine.some((f) => f.kind === "skill" && f.source === "confirmed" && f.text.toLowerCase() === q.skill.toLowerCase()));
+    const last = Math.max(0, ...mine.map((f) => f.position));
+    if (add.length) await db.insert(facts).values(add.map((q, i) => ({
+      userId: u.id, kind: "skill" as const, source: "confirmed" as const, text: q.skill, meta: { note: q.note }, position: last + 1 + i,
+      parentId: mine.some((f) => f.id === q.where && (f.kind === "experience" || f.kind === "project")) ? q.where : null,
+    })));
+    const confirmedSkills = [...new Set([...job.confirmedSkills, ...yes.map((q) => q.skill)])];
+    await db.update(jobs).set({ confirmedSkills }).where(eq(jobs.id, jobId));
+
+    const snapshot = (await getSnapshot(u.id))!;
+    const id = await withinLimit(u.id, "runs", async (tx) =>
+      (await tx.insert(runs).values({ userId: u.id, jobId, resumeId: p?.resumeId, layout, snapshot }).returning({ id: runs.id }))[0]!.id);
+    await enqueue(QUEUES.generate, id).catch(async () => { await db.update(runs).set({ status: "failed", error: QUEUE_DOWN }).where(eq(runs.id, id)); });
+    redirect(`/runs/${id}`);
+  });
+}
+
+/** Changes or removes one line by hand. Reviews stay attached to the version the judges saw. */
+export async function editLine(runId: string, versionId: string, lineId: string, text: string): Promise<Result> {
+  const u = await requireUser();
+  return attempt(async () => {
+    const run = await ownRun(u.id, runId);
+    const v = run && (await chosenVersion(runId));
+    if (!v) throw new UserError("That resume no longer exists.");
+    if (v.current.id !== versionId) throw new UserError("This resume changed in another tab. Reload the page.");
+    if (!linesOf(v.current.content).some((l) => l.id === lineId)) throw new UserError("That line no longer exists.");
+    const clean = text.replace(/\s+/g, " ").trim().slice(0, 1000);
+    const content = mapLines(v.current.content, (id, l) => (id !== lineId ? l : clean ? { ...l, text: clean } : null));
+    await db.transaction(async (tx) => {
+      await tx.update(versions).set({ chosen: false }).where(eq(versions.runId, runId));
+      await tx.insert(versions).values({ runId, round: v.current.round + 1, origin: "edit", chosen: true, content, reviewedId: v.reviewed.id });
+    });
+    revalidatePath(`/runs/${runId}`);
+  });
+}
+
+export async function deleteJob(id: string): Promise<Result> {
+  const u = await requireUser();
+  await db.delete(jobs).where(and(eq(jobs.id, id), eq(jobs.userId, u.id)));
+  redirect("/applications");
+}
+
+export async function deleteAccount(_: Result, form: FormData): Promise<Result> {
+  const u = await requireUser();
+  if (str(form, "email").toLowerCase() !== u.email.toLowerCase()) return { error: "Type your account email exactly to confirm." };
+  await db.delete(user).where(eq(user.id, u.id)); // everything else is removed with it
+  redirect("/sign-up");
+}
+
+export async function signOut() {
+  await auth.api.signOut({ headers: await headers() });
+  redirect("/sign-in");
+}

@@ -135,6 +135,7 @@ CREATE TABLE "versions" (
 	"run_id" text NOT NULL,
 	"round" integer NOT NULL,
 	"origin" text NOT NULL,
+	"reviewed_id" text,
 	"chosen" boolean DEFAULT false NOT NULL,
 	"content" jsonb NOT NULL,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL
