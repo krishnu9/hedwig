@@ -5,6 +5,7 @@ import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { nextCookies } from "better-auth/next-js";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
+import { cache } from "react";
 import { db } from "@/db";
 import * as schema from "@/db/schema";
 import { AI } from "@/lib/ai/config";
@@ -36,10 +37,11 @@ export const auth = betterAuth({
   plugins: [nextCookies()],
 });
 
-export async function currentUser() {
+/** Looked up once per request, however many parts of the page ask. */
+export const currentUser = cache(async () => {
   const s = await auth.api.getSession({ headers: await headers() });
   return s?.user ?? null;
-}
+});
 export async function requireUser() {
   const u = await currentUser();
   if (!u) redirect("/sign-in");

@@ -1,0 +1,16 @@
+{
+  "$schema": "https://biomejs.dev/schemas/2.6.12/schema.json",
+  "files": { "includes": ["src/**/*.ts", "src/**/*.tsx", "test/**", "e2e/**", "scripts/**", "*.ts"] },
+  "formatter": { "enabled": false },
+  "assist": { "enabled": false },
+  "linter": {
+    "enabled": true,
+    "domains": { "react": "recommended", "next": "recommended", "test": "recommended" },
+    "rules": {
+      "style": { "noNonNullAssertion": "off" },
+      "a11y": { "noAutofocus": "off", "useSemanticElements": "off" },
+      "performance": { "noImgElement": "off" },
+      "suspicious": { "useIterableCallbackReturn": "off", "noArrayIndexKey": "off", "noAssignInExpressions": "off", "noDuplicateTestHooks": "off" }
+    }
+  }
+}

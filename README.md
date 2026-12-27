@@ -24,6 +24,13 @@ npm run db:up && npm run dev
 
 Open http://localhost:3000. The first time, sign up with your invite code. Stop the app with Ctrl+C.
 
+For everyday use, the production version is faster and uses less memory. Build it once after each update, then start it:
+
+```bash
+npm run build
+npm run db:up && npm run serve
+```
+
 - Calls count towards your Claude plan's usage limits. A job description takes 2 calls, and a tailored resume usually 6 to 18.
 - The app is reachable only from your computer and allows one account. Anthropic does not permit serving other people through a personal plan. To share or host it, use `AI_MODE=live` with an API key.
 - An `ANTHROPIC_API_KEY` in your environment is ignored in this mode.
@@ -37,7 +44,24 @@ Copy `.env.example` to `.env` and fill in `POSTGRES_PASSWORD`, `BETTER_AUTH_SECR
 docker compose up --build
 ```
 
-Open http://localhost:3000 and sign up with your invite code. On a server, put it behind HTTPS and set `BETTER_AUTH_URL` to its public address.
+Open http://localhost:3000 and sign up with your invite code. It answers only on this machine. On a server, put a reverse proxy with HTTPS in front and set `BETTER_AUTH_URL` to its public https address. If the proxy runs elsewhere, set `APP_BIND` to the address to listen on.
+
+## Keep it running
+
+- **Settings** are checked at the start. If one is missing or wrong, the program says which and stops.
+- **Health:** `GET /api/health` answers 200 when the database can be reached and 503 when not. `"worker": false` means nothing is processing uploads and jobs.
+- **Logs** go to standard output, one JSON object per line in Docker (`LOG_FORMAT=json`). Values from failed queries are left out, because they can hold resume text.
+- **Restarts:** the worker gets 20 seconds to finish. Work it could not finish starts over at the next start, or about two minutes after a crash.
+- **Backup**, and restore into an empty database:
+
+```bash
+docker compose exec -T db pg_dump -U resume -Fc resume > backup.dump
+docker compose exec -T db pg_restore -U resume -d resume --clean --if-exists < backup.dump
+```
+
+  For the database started with `npm run db:up`, add `-f docker-compose.local.yml` after `docker compose`.
+- **Update:** make a backup, get the new code, then `docker compose up -d --build`. Without Docker: stop the app, `npm ci`, `npm run db:migrate`, `npm run build`, and start it.
+
 
 ## Run it for development
 
@@ -59,10 +83,13 @@ npm run dev
 
 | Command | Does |
 | --- | --- |
-| `npm test` | Rules, link reading and file output |
+| `npm test` | Rules, settings, link reading and file output |
+| `npm run lint`, `npm run typecheck` | Static checks |
 | `npm run build`, then `npm run e2e` | The whole app in a browser (needs a `resume_test` database, migrated) |
 | `npm run set-password -- person@example.com` | New password for someone who forgot theirs (the app sends no email) |
 | `npm run previews` | Redraws template thumbnails |
+
+CI runs all of these on every pull request, and builds the Docker image.
 
 ## How a resume is made
 

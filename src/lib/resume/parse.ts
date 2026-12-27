@@ -1,11 +1,10 @@
 import { extractText, getDocumentProxy } from "unpdf";
-import { UserError } from "@/lib/ai/client";
+import { UserError } from "@/lib/ai/errors";
 import type { ParsedResume } from "@/lib/ai/schemas";
 import { isListItem, openDocx, paragraphs, paraText } from "./docx-xml";
 import type { Contact, Fact, FactMeta, FactKind } from "./types";
 
 export type SourceLine = { n: number; text: string };
-export const MAX_FILE = 5 * 1024 * 1024;
 /** Page-header lines are numbered from here, so they never collide with body paragraphs. */
 export const HEADER_BASE = 90_000;
 const MAX_CHARS = 60_000;

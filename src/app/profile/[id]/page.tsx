@@ -6,6 +6,7 @@ import { deleteResume, renameResume, saveContact } from "@/app/actions";
 import { AddFact, FactRow } from "@/components/facts";
 import { ActionForm, Confirm, Field, Refresh } from "@/components/forms";
 import { Upload } from "@/components/upload";
+import { WorkerNotice } from "@/components/worker-notice";
 import { db, resumes } from "@/db";
 import { ownProfile } from "@/lib/access";
 import { requireUser } from "@/lib/auth";
@@ -31,6 +32,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
   if (latest?.status === "parsing") return (
     <main className="container page"><Refresh />
       <div className="page__head"><div><h1>Reading the new file</h1><p>For {p.name}. This takes about a minute. You can leave this page.</p></div>{back}</div>
+      <WorkerNotice />
       <div className="row" role="status"><span className="spin" /> {latest.filename}</div>
     </main>
   );

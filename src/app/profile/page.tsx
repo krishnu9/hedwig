@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Refresh } from "@/components/forms";
 import { Upload } from "@/components/upload";
+import { WorkerNotice } from "@/components/worker-notice";
 import { db, facts, resumes } from "@/db";
 import { requireUser } from "@/lib/auth";
 import { listProfiles } from "@/lib/profile";
@@ -22,6 +23,7 @@ export default async function Page() {
   if (!list.length && added.length) return (
     <main className="container page"><Refresh />
       <div className="page__head"><div><h1>Reading your resume</h1><p>This takes about a minute. You can leave this page.</p></div></div>
+      <WorkerNotice />
       <div className="row" role="status"><span className="spin" /> {added[0]!.filename}</div>
     </main>
   );
@@ -46,6 +48,7 @@ export default async function Page() {
         <Link className="btn btn--primary" href="/applications/new">Tailor to a job</Link>
       </div>
       {failed}
+      {reading.length > 0 && <WorkerNotice />}
       <ul className="facts">
         {list.map((p) => {
           const n = checks.find((c) => c.id === p.id)?.n ?? 0;

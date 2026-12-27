@@ -21,6 +21,9 @@
   h2 + p { margin-top: var(--space-xs); color: var(--color-ink-2); }
   .notice > span { display: block; }
   .notice { background: var(--color-paper-3); padding: var(--space-xs) 0; font-size: var(--text-sm); }
+  .skip { position: absolute; left: var(--space-md); top: var(--space-xs); z-index: calc(var(--z-sticky-nav) + 1); padding: var(--space-xs) var(--space-md); background: var(--color-paper); border: 1px solid var(--color-rule); border-radius: var(--radius-input); }
+  .skip:not(:focus) { transform: translateY(-300%); }
+  #content:focus { outline: none; }
   .page { padding-block: var(--space-xl) var(--space-3xl); display: grid; gap: var(--space-xl); }
   .page > * { min-width: 0; }
   .page--narrow { max-width: 760px; }

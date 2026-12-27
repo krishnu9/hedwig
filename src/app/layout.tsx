@@ -10,6 +10,7 @@ import { currentUser } from "@/lib/auth";
 
 export const metadata: Metadata = {
   title: { default: "Resume Tailor", template: "%s, Resume Tailor" },
+  robots: { index: false, follow: false }, // everything here is private
   description: "Fits your resume to one job at a time and checks every line against your own experience.",
 };
 
@@ -19,9 +20,10 @@ export default async function Layout({ children }: { children: React.ReactNode }
   return (
     <html lang="en">
       <body>
+        <a className="skip" href="#content">Skip to content</a>
         {AI.sample && <p className="notice"><span className="container">Sample mode: answers are canned, not from Claude. Set AI_MODE to cli or live for real results.</span></p>}
         <Nav signedIn={!!user} />
-        {children}
+        <div id="content" tabIndex={-1}>{children}</div>
       </body>
     </html>
   );

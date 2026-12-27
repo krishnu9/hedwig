@@ -3,6 +3,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { z } from "zod";
+import { log } from "@/lib/log";
 import { AI } from "../config";
 import { UserError } from "../errors";
 import type { Attempt, Call } from "./types";
@@ -40,7 +41,7 @@ type Output = { code: number | null; stdout: string; stderr: string; timedOut: b
 function runClaude(args: string[], input: string, timeoutMs: number): Promise<Output> {
   return new Promise((resolve, reject) => {
     // Its own process group: Ctrl+C reaches only the worker, which first lets work finish and then stops these on exit.
-    const p = spawn(bin(), args, { cwd: workDir(), env: cleanEnv(), stdio: "pipe", detached: true });
+    const p = spawn(/* turbopackIgnore: true */ bin(), args, { cwd: workDir(), env: cleanEnv(), stdio: "pipe", detached: true });
     const out: Buffer[] = [], err: Buffer[] = [];
     let timedOut = false;
     const timer = setTimeout(() => { timedOut = true; if (p.pid) killGroup(p.pid); }, timeoutMs);
@@ -92,7 +93,7 @@ export async function askCli<T>(call: Call<T>): Promise<Attempt> {
   let r: Result;
   try { r = JSON.parse(o.stdout); } catch {
     const said = (o.stderr || o.stdout).trim().slice(0, 500);
-    console.error(`${call.agent}: claude exited with ${o.code}: ${said}`);
+    log.error("Claude Code stopped", undefined, { agent: call.agent, code: o.code, said });
     if (/unknown option/i.test(said)) throw new UserError("Claude Code on this computer is too old for this app. Run `claude update`, then try again.");
     throw new UserError("Claude Code stopped with an error. The worker's log has the details.");
   }
@@ -108,7 +109,7 @@ export async function askCli<T>(call: Call<T>): Promise<Attempt> {
 }
 
 function explain(agent: string, said: string): UserError {
-  console.error(`${agent}: ${said}`);
+  log.error("Claude Code returned an error", undefined, { agent, said });
   if (/hit your .*limit|usage limit/i.test(said)) return new UserError(`Your Claude plan's usage limit is reached. Claude says: ${said.slice(0, 200)}`);
   if (/safeguards flagged|can't help with this|usage policy/i.test(said)) return new UserError("Claude declined to process this text. Check that it is a normal resume or job description.");
   if (/not logged in|signed in|authenticat|login|\/login/i.test(said)) return new UserError(SIGN_IN);
