@@ -9,6 +9,8 @@ export type FactMeta = {
   group?: string;
   /** what the user wrote when confirming a skill */
   note?: string;
+  /** where a confirmed skill was used, so it finds the same position in the user's other resumes */
+  role?: { kind: FactKind; text: string; org?: string };
   /** paragraph number in the uploaded DOCX, for original-layout output */
   para?: number;
   /** wording was not found verbatim in the upload */

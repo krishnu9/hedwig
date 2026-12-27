@@ -1,7 +1,7 @@
 import { Document, Header, LevelFormat, Packer, Paragraph, TextRun, AlignmentType } from "docx";
 
 /** An invented person's Word resume with the usual mix: bold labels, real bullets, coloured headings. */
-export async function sampleDocx(opts: { email?: "body" | "header" } = {}): Promise<Buffer> {
+export async function sampleDocx(opts: { email?: "body" | "header"; firstLine?: string } = {}): Promise<Buffer> {
   const h = (t: string) => new Paragraph({ children: [new TextRun({ text: t, bold: true, color: "7A1F5C", size: 26, font: "Georgia" })] });
   const b = (t: string) => new Paragraph({ numbering: { reference: "b", level: 0 }, children: [new TextRun({ text: t, font: "Georgia", size: 21 })] });
   const role = (t: string, rest: string) => new Paragraph({ children: [new TextRun({ text: t, bold: true, font: "Georgia" }), new TextRun({ text: rest, font: "Georgia" })] });
@@ -17,7 +17,7 @@ export async function sampleDocx(opts: { email?: "body" | "header" } = {}): Prom
         h("Summary"), new Paragraph({ children: [new TextRun({ text: "Software engineer who builds payment and reporting systems.", font: "Georgia" })] }),
         h("Experience"),
         role("Senior Software Engineer", " | Northwind Pay | Oakland, CA | Mar 2021 - Present"),
-        b("Built a settlement service in TypeScript and PostgreSQL that handles 40,000 payouts a day."),
+        b(opts.firstLine ?? "Built a settlement service in TypeScript and PostgreSQL that handles 40,000 payouts a day."),
         b("Cut report generation from 12 minutes to 90 seconds by moving it to a Kafka pipeline."),
         b("Mentored 3 engineers through their first on-call rotations."),
         role("Software Engineer", " | Lumen Books | Portland, OR | Jun 2017 - Feb 2021"),

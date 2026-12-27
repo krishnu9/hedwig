@@ -43,7 +43,8 @@ test("from upload to download", async ({ page, browser }) => {
 
   await page.getByLabel("Resume file").setInputFiles({ name: "cv.docx", mimeType: "application/octet-stream", buffer: await sampleDocx() });
   await page.getByRole("button", { name: "Read my resume" }).click();
-  await expect(page.getByRole("heading", { name: "Your profile" })).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByRole("heading", { name: "Your resumes" })).toBeVisible({ timeout: 30_000 });
+  await page.getByRole("link", { name: "cv", exact: true }).click();
   await expect(page.getByText("Mentored 3 engineers")).toBeVisible();
   await shot(page, "2-profile");
 
@@ -54,6 +55,8 @@ test("from upload to download", async ({ page, browser }) => {
   await expect(page.getByText("Mentored 4 engineers")).toBeVisible();
 
   // Links to private addresses are refused before anything is fetched
+  const resume = page.url();
+  await page.getByRole("link", { name: "All resumes" }).click();
   await page.getByRole("link", { name: "Tailor to a job" }).click();
   await page.getByLabel("Job description or link").fill("http://169.254.169.254/latest/meta-data");
   await page.getByRole("button", { name: "Read this job" }).click();
@@ -100,12 +103,12 @@ test("from upload to download", async ({ page, browser }) => {
   const other = await (await browser.newContext()).newPage();
   await signUp(other, mail("other"));
   await expect(other.getByRole("heading", { name: "Start with your current resume" })).toBeVisible();
-  for (const u of [run, job]) { await other.goto(u); await expect(other.getByText("Nothing here")).toBeVisible(); }
+  for (const u of [run, job, resume]) { await other.goto(u); await expect(other.getByText("Nothing here")).toBeVisible(); }
   const id = run.split("/").pop();
   for (const u of ["file?format=pdf", "preview?layout=modern", "events"]) expect((await other.request.get(`/api/runs/${id}/${u}`)).status()).toBe(404);
 
   // The confirmed skill is remembered; the daily limit holds
-  await page.goto("/profile");
+  await page.goto(resume);
   await expect(page.getByText("Confirmed by you").first()).toBeVisible();
   for (let i = 0; i < 2; i++) {
     await page.goto(job); await page.getByRole("button", { name: "Tailor my resume" }).click();
@@ -118,7 +121,7 @@ test("from upload to download", async ({ page, browser }) => {
 
   // Phone width: nothing runs off the side
   await page.setViewportSize({ width: 375, height: 800 });
-  for (const u of ["/applications", "/profile", job, run, "/account"]) {
+  for (const u of ["/applications", "/profile", resume, job, run, "/account"]) {
     await page.goto(u);
     expect(await page.evaluate(() => document.documentElement.scrollWidth), u).toBeLessThanOrEqual(375);
   }
@@ -130,4 +133,132 @@ test("from upload to download", async ({ page, browser }) => {
   await page.getByRole("button", { name: "Delete my account" }).click();
   await expect(page).toHaveURL(/sign-up/);
   expect(errors).toEqual([]);
+});
+
+test("two resumes stay apart and share confirmed skills", async ({ page, browser }) => {
+  const FIRST = "Built a settlement service", SECOND = "Ran the PostgreSQL warehouse behind nightly finance reports.";
+  const file = async (name: string, firstLine?: string) => ({ name, mimeType: "application/octet-stream", buffer: await sampleDocx({ firstLine }) });
+  const upload = async (f: Awaited<ReturnType<typeof file>>, button: string) => { await page.getByLabel("Resume file").setInputFiles(f); await page.getByRole("button", { name: button }).click(); };
+  const open = async (name: string) => { await page.goto("/profile"); await page.getByRole("link", { name, exact: true }).click(); await expect(page.getByRole("heading", { name, exact: true, level: 1 })).toBeVisible(); };
+  const addJob = async (resume?: string) => {
+    await page.goto("/applications/new");
+    if (resume) await page.getByLabel("Resume to tailor from").selectOption({ label: resume });
+    await page.getByLabel("Job description or link").fill(SAMPLE_JOB);
+    await page.getByRole("button", { name: "Read this job" }).click();
+    await expect(page.getByRole("heading", { name: "Tailoring from" })).toBeVisible({ timeout: 30_000 });
+    return page.url();
+  };
+  const tailor = async () => { await page.getByRole("button", { name: "Tailor my resume" }).click(); await expect(page.getByText(/judges passed/)).toBeVisible({ timeout: 60_000 }); };
+  await signUp(page, mail("two"));
+  await upload(await file("Backend.docx"), "Read my resume");
+  await expect(page.getByRole("link", { name: "Backend", exact: true })).toBeVisible({ timeout: 30_000 });
+
+  // One resume: nothing to choose. The skill is confirmed under a position both resumes have.
+  await page.goto("/applications/new");
+  await expect(page.getByLabel("Resume to tailor from")).toHaveCount(0);
+  const backendJob = await addJob();
+  await page.getByRole("group", { name: /Kubernetes/ }).getByText("Yes, I have").click();
+  await page.getByLabel("How you used Kubernetes").fill("Deployed the settlement service on it");
+  await page.getByLabel("Where").selectOption({ label: "Senior Software Engineer, Northwind Pay" });
+  await tailor();
+  const backendRun = page.url();
+  await expect(page.getByText("Written from Backend.")).toBeVisible();
+  await expect(page.getByText(FIRST).first()).toBeVisible();
+
+  // A second upload adds a resume, and a repeated name gets a number
+  await page.goto("/profile");
+  await upload(await file("Backend.docx", SECOND), "Add resume");
+  await expect(page.getByRole("link", { name: "Backend 2", exact: true })).toBeVisible({ timeout: 30_000 });
+  await shot(page, "8-resumes");
+  await open("Backend 2");
+  await expect(page.getByText(SECOND)).toBeVisible();
+  await expect(page.getByText("You said: Deployed the settlement service on it")).toBeVisible();
+  await page.getByLabel("Name of this resume").fill("backend");
+  await page.getByRole("button", { name: "Save name" }).click();
+  await expect(page.getByText("Another resume already has that name.")).toBeVisible();
+  await page.getByLabel("Name of this resume").fill("Data");
+  await page.getByRole("button", { name: "Save name" }).click();
+  await expect(page.getByRole("heading", { name: "Data", exact: true })).toBeVisible();
+  await page.getByLabel("Phone").fill("+1 415 555 0199");
+  await page.getByRole("button", { name: "Save contact details" }).click();
+  await expect(page.getByText("Saved.")).toBeVisible();
+  await shot(page, "9-resume");
+  await open("Backend");
+  await expect(page.getByLabel("Phone")).toHaveValue("+1 415 555 0134");
+  await expect(page.getByText(SECOND)).toHaveCount(0);
+
+  // The other resume is used when picked, and suggested the next time
+  const dataJob = await addJob("Data");
+  await shot(page, "10-job");
+  await tailor();
+  const dataRun = page.url();
+  await expect(page.getByText(SECOND).first()).toBeVisible();
+  await expect(page.getByText(FIRST)).toHaveCount(0);
+  await page.goto("/applications/new");
+  await expect(page.getByLabel("Resume to tailor from").locator("option:checked")).toHaveText("Data");
+  await page.goto("/applications");
+  await expect(page.getByText("From Data")).toBeVisible(); await expect(page.getByText("From Backend")).toBeVisible();
+  await shot(page, "11-list");
+
+  // Switching compares again and leaves the finished resume alone
+  await page.goto(dataJob);
+  await page.getByText("Use a different resume").click();
+  await page.getByRole("button", { name: "Use this resume" }).click();
+  await expect(page.getByRole("heading", { name: "Tailoring from Backend" })).toBeVisible({ timeout: 30_000 });
+  await page.goto(dataRun);
+  await expect(page.getByText("Written from Data.")).toBeVisible();
+
+  // Replacing one file leaves the other resume and the shared skill alone
+  await open("Data");
+  await upload(await file("new.docx", "Moved the finance reports to Kafka."), "Replace file");
+  await expect(page.getByText("Moved the finance reports to Kafka.")).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByText(SECOND)).toHaveCount(0);
+  await expect(page.getByText("You said: Deployed the settlement service on it")).toBeVisible();
+  await open("Backend");
+  await expect(page.getByText(FIRST)).toBeVisible();
+
+  // Someone else can neither open this resume nor start a job from it
+  const backend = page.url(), id = backend.split("/").pop()!;
+  const other = await (await browser.newContext()).newPage();
+  await signUp(other, mail("thief"));
+  await expect(other.getByRole("heading", { name: "Start with your current resume" })).toBeVisible();
+  await other.goto(backend); await expect(other.getByText("Nothing here")).toBeVisible();
+  await other.goto("/profile");
+  for (const name of ["Mine.docx", "Mine too.docx"]) {
+    await other.getByLabel("Resume file").setInputFiles(await file(name));
+    await other.getByRole("button", { name: /Read my resume|Add resume/ }).click();
+    await expect(other.getByRole("link", { name: name.replace(".docx", ""), exact: true })).toBeVisible({ timeout: 30_000 });
+  }
+  await other.goto("/applications/new");
+  await other.locator("#resume option").first().evaluate((o, v) => { (o as HTMLOptionElement).value = v; (o as HTMLOptionElement).selected = true; }, id);
+  await other.getByLabel("Job description or link").fill(SAMPLE_JOB);
+  await other.getByRole("button", { name: "Read this job" }).click();
+  await expect(other.getByText("Choose which resume to use.")).toBeVisible();
+
+  // Deleting a position keeps the skill confirmed under it; deleting the resume keeps what was made from it
+  await page.getByRole("button", { name: "Remove", exact: true }).nth(1).click();
+  await page.getByRole("button", { name: "Remove", exact: true }).nth(1).click();
+  await expect(page.getByText("Northwind Pay")).toHaveCount(0);
+  await expect(page.getByText("You said: Deployed the settlement service on it")).toBeVisible();
+  await page.getByRole("button", { name: "Delete resume" }).click();
+  await page.getByRole("button", { name: "Delete", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Your resumes" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Backend", exact: true })).toHaveCount(0);
+  await open("Data");
+  await expect(page.getByText("You said: Deployed the settlement service on it")).toBeVisible();
+  await page.goto(backendJob);
+  await expect(page.getByRole("heading", { name: "Choose a resume for this job" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Tailor my resume" })).toHaveCount(0);
+  await shot(page, "12-deleted");
+  await page.getByRole("button", { name: "Use this resume" }).click();
+  await expect(page.getByRole("heading", { name: "Tailoring from Data" })).toBeVisible({ timeout: 30_000 });
+
+  // The original layout still works after its resume is gone, including for a new edit
+  await page.goto(backendRun);
+  await page.getByRole("button", { name: /^Edit: Mentored 3/ }).click();
+  await page.getByLabel("Line", { exact: true }).fill("Mentored engineers on call.");
+  await page.getByRole("button", { name: "Save line" }).click();
+  await expect(page.getByText("You have edited this resume since")).toBeVisible();
+  const [d] = await Promise.all([page.waitForEvent("download"), page.getByRole("link", { name: "Download PDF" }).click()]);
+  expect((await extractText(await getDocumentProxy(new Uint8Array(readFileSync(await d.path()))), { mergePages: true })).text).toContain("Mentored engineers on call.");
 });

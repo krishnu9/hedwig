@@ -1,7 +1,7 @@
 import { desc, eq } from "drizzle-orm";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { db, jobs, runs } from "@/db";
+import { db, jobs, profiles, runs } from "@/db";
 import { requireUser } from "@/lib/auth";
 
 export const metadata: Metadata = { title: "Applications" };
@@ -10,7 +10,7 @@ const JOB = { analyzing: "Reading the job", ready: "Ready to tailor", failed: "C
 
 export default async function Page() {
   const u = await requireUser();
-  const list = await db.select({ id: jobs.id, status: jobs.status, analysis: jobs.analysis, url: jobs.url, createdAt: jobs.createdAt }).from(jobs).where(eq(jobs.userId, u.id)).orderBy(desc(jobs.createdAt)).limit(200);
+  const list = await db.select({ id: jobs.id, status: jobs.status, analysis: jobs.analysis, url: jobs.url, createdAt: jobs.createdAt, resume: profiles.name }).from(jobs).leftJoin(profiles, eq(profiles.id, jobs.profileId)).where(eq(jobs.userId, u.id)).orderBy(desc(jobs.createdAt)).limit(200);
   const all = await db.select({ id: runs.id, jobId: runs.jobId, status: runs.status }).from(runs).where(eq(runs.userId, u.id)).orderBy(desc(runs.createdAt));
   if (!list.length) return (
     <main className="container page"><div className="stack page--narrow">
@@ -29,7 +29,7 @@ export default async function Page() {
           const run = all.find((r) => r.jobId === j.id);
           return (
             <tr key={j.id}>
-              <td><Link href={`/applications/${j.id}`}>{j.analysis?.title || (j.url ? new URL(j.url).hostname : "Pasted job")}</Link>{j.analysis?.company && <div className="quiet">{j.analysis.company}</div>}</td>
+              <td><Link href={`/applications/${j.id}`}>{j.analysis?.title || (j.url ? new URL(j.url).hostname : "Pasted job")}</Link>{j.analysis?.company && <div className="quiet">{j.analysis.company}</div>}{j.resume && <div className="quiet">From {j.resume}</div>}</td>
               <td>{run ? <Link href={`/runs/${run.id}`}>{RUN[run.status]}</Link> : JOB[j.status]}</td>
               <td><time dateTime={j.createdAt.toISOString()}>{day.format(j.createdAt)}</time></td>
             </tr>

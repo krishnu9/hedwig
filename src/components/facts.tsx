@@ -46,21 +46,22 @@ export function FactRow({ fact, childCount = 0 }: { fact: Fact; childCount?: num
         <div className={isEntry(fact.kind) ? "fact--head" : undefined}>{fact.text}</div>
         {sub && <div className="quiet">{sub}</div>}
         {check && <span className="tag tag--grey">Not found word for word in your file, please check</span>}
-        {fact.source === "confirmed" && <span className="tag">Confirmed by you</span>}
+        {fact.source === "confirmed" && <span className="tag">Confirmed by you, for all your resumes</span>}
       </div>
       <div className="fact__acts">
         <button type="button" className="link" onClick={() => edit(true)} aria-label={`Edit ${fact.text}`}>Edit</button>
-        <Confirm label="Remove" question={childCount ? `Remove this and its ${childCount} lines?` : "Remove this?"} yes="Remove" action={() => deleteFact(fact.id)} />
+        <Confirm label="Remove" question={fact.source === "confirmed" ? "Remove this from all your resumes?" : childCount ? `Remove this and its ${childCount} lines?` : "Remove this?"} yes="Remove" action={() => deleteFact(fact.id)} />
       </div>
     </div>
   );
 }
 
-export function AddFact({ kind, parentId, label }: { kind: FactKind; parentId?: string; label: string }) {
+export function AddFact({ profileId, kind, parentId, label }: { profileId: string; kind: FactKind; parentId?: string; label: string }) {
   const [open, setOpen] = useState(false);
   if (!open) return <button type="button" className="link" onClick={() => setOpen(true)}>{label}</button>;
   return (
     <ActionForm action={saveFact} submit="Add" busy="Adding" quiet onDone={() => setOpen(false)} after={<button type="button" className="link" onClick={() => setOpen(false)}>Cancel</button>}>
+      <input type="hidden" name="profileId" value={profileId} />
       <input type="hidden" name="kind" value={kind} />
       {parentId && <input type="hidden" name="parentId" value={parentId} />}
       <Inputs kind={kind} />

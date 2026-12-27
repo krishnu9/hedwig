@@ -27,6 +27,14 @@ export function Field({ label, name, help, ...rest }: { label: string; name: str
   return <div className="field"><label htmlFor={id}>{label}</label><input className="input" id={id} name={name} aria-describedby={help ? `${id}-h` : undefined} {...rest} />{help && <span className="quiet" id={`${id}-h`}>{help}</span>}</div>;
 }
 
+export function ResumePicker({ resumes, chosen, label }: { resumes: { id: string; name: string }[]; chosen?: string; label: string }) {
+  return (
+    <div className="field"><label htmlFor="resume">{label}</label>
+      <select className="input" id="resume" name="resume" defaultValue={chosen} required>{resumes.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}</select>
+    </div>
+  );
+}
+
 /** Asks once more in place before doing something that cannot be undone. */
 export function Confirm({ label, question, yes, action }: { label: string; question: string; yes: string; action: () => Promise<Result | void> }) {
   const [asking, ask] = useState(false);

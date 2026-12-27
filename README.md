@@ -1,6 +1,6 @@
 # Resume Tailor
 
-Upload your resume once. For each job, paste the description or a link and get a resume written for it, checked by six judges, as Word and PDF.
+Upload one resume, or several for different kinds of roles. For each job, pick the resume to start from, paste the description or a link and get a resume written for it, checked by six judges, as Word and PDF.
 
 ## Run it on your own computer, with your Claude plan
 
@@ -66,9 +66,9 @@ npm run dev
 
 ## How a resume is made
 
-1. **Profile.** The upload becomes a list of facts, each with an id. You correct it.
-2. **Job.** One agent lists the requirements; another compares them with your facts and asks about gaps.
-3. **Draft.** The writer cites a fact for every line. Employers, titles, dates and degrees are printed from your profile, so the model cannot change them.
+1. **Resumes.** Each upload becomes a named resume with its own contact details and a list of facts, each with an id. You correct it. Skills you confirm while tailoring are shared by all your resumes.
+2. **Job.** One agent lists the requirements; another compares them with the facts of the resume you picked and asks about gaps.
+3. **Draft.** The writer cites a fact for every line. Employers, titles, dates and degrees are printed from that resume, so the model cannot change them.
 4. **Judges.** Truthfulness, ATS parsing, keyword match, recruiter, hiring manager, writing quality. They work separately.
 5. **Revision.** Failed findings go back to the writer, twice at most. A version that fails on truthfulness is never kept; if none passes, the rejected lines are removed.
 
