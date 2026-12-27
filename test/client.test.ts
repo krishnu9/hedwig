@@ -32,6 +32,7 @@ beforeAll(async () => {
   await new Promise<void>((ok) => server.listen(0, "127.0.0.1", ok));
   vi.stubEnv("ANTHROPIC_BASE_URL", `http://127.0.0.1:${(server.address() as AddressInfo).port}`);
   vi.stubEnv("ANTHROPIC_API_KEY", "local-stand-in");
+  vi.stubEnv("AI_MODE", "live");
   vi.spyOn(console, "error").mockImplementation(() => {});
   ({ callAgent: call } = await import("@/lib/ai/client"));
 });

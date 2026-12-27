@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { deleteAccount, signOut } from "@/app/actions";
 import { ActionForm, Field } from "@/components/forms";
 import { db, usageEvents } from "@/db";
+import { AI } from "@/lib/ai/config";
 import { requireUser } from "@/lib/auth";
 import { LIMITS } from "@/lib/profile";
 
@@ -22,7 +23,7 @@ export default async function Page() {
         </tbody></table>
       </section>
       <section className="stack"><h2>Your data</h2>
-        <p>Your files, profile and applications are stored in this app&rsquo;s database. Resume and job text is sent to Claude, made by Anthropic, to do the work, and Anthropic keeps it for 30 days.</p>
+        <p>Your files, profile and applications are stored in this app&rsquo;s database. Resume and job text is sent to Claude, made by Anthropic, to do the work{AI.mode === "cli" ? ", through the Claude account signed in on this computer. How long Anthropic keeps it depends on that account\u2019s privacy settings." : ", and Anthropic keeps it for 30 days."}</p>
       </section>
       <section className="stack"><h2>Delete your account</h2>
         <p>This removes your resume, profile and every application from the app at once. It cannot be undone.</p>
