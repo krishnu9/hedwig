@@ -32,19 +32,31 @@ npm run db:up && npm run serve
 ```
 
 - Calls count towards your Claude plan's usage limits. A job description takes 2 calls, and a tailored resume usually 6 to 18.
-- The app is reachable only from your computer and allows one account. Anthropic does not permit serving other people through a personal plan. To share or host it, use `AI_MODE=live` with an API key.
+- The app is reachable only from your computer and allows one account. Anthropic does not permit serving other people through a personal plan. To share or host it, use `AI_MODE=live` with a Gemini API key.
 - An `ANTHROPIC_API_KEY` in your environment is ignored in this mode.
 - The worker runs outside Docker because a container cannot use your computer's Claude sign-in.
 
-## Run it with Docker and an API key
+## Run it with Docker and a Gemini API key
 
-Copy `.env.example` to `.env` and fill in `POSTGRES_PASSWORD`, `BETTER_AUTH_SECRET`, `INVITE_CODE` and `ANTHROPIC_API_KEY`. Then:
+Copy `.env.example` to `.env` and fill in `POSTGRES_PASSWORD`, `BETTER_AUTH_SECRET`, `INVITE_CODE` and `GEMINI_API_KEY` (see [Gemini key and models](#gemini-key-and-models)). Then:
 
 ```bash
 docker compose up --build
 ```
 
 Open http://localhost:3000 and sign up with your invite code. It answers only on this machine. On a server, put a reverse proxy with HTTPS in front and set `BETTER_AUTH_URL` to its public https address. If the proxy runs elsewhere, set `APP_BIND` to the address to listen on.
+
+## Gemini key and models
+
+With `AI_MODE=live`, answers come from the Gemini API. Make a key at https://aistudio.google.com/apikey and set it as `GEMINI_API_KEY`. Turn on billing for the key's project: on the free plan Google uses what you send, here people's resumes, to improve its products, and the request limits are low.
+
+| Setting | Used for | Default |
+| --- | --- | --- |
+| `GEMINI_READ_MODEL` | Turning resumes and job postings into data | `gemini-3.5-flash-lite` |
+| `GEMINI_WRITE_MODEL` | Writing and revising the resume | `gemini-helium` |
+| `GEMINI_JUDGE_MODEL` | Comparing the job with the facts, and the judges | `gemini-helium` |
+
+Any model works that supports structured output and the thinking levels low, medium and high. Restart or redeploy after a change.
 
 ## Host it on Vercel
 
@@ -55,7 +67,7 @@ Open http://localhost:3000 and sign up with your invite code. It answers only on
 - **PDFs and previews:** LibreOffice in the container from `converter/`, which only the website can reach.
 - **Database:** Neon, added under Storage in the Vercel project. It sets `DATABASE_URL`.
 
-Settings to add in the project, for Production: `AI_MODE=live`, `ANTHROPIC_API_KEY`, `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL` (the site's https address) and `INVITE_CODE`. Previews of pull requests have no database, so they only show that the build works.
+Settings to add in the project, for Production: `AI_MODE=live`, `GEMINI_API_KEY`, `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL` (the site's https address) and `INVITE_CODE`. Previews of pull requests have no database, so they only show that the build works.
 
 ## Keep it running
 
@@ -90,7 +102,7 @@ npm run db:migrate
 npm run dev
 ```
 
-`npm run dev` starts the website and the worker. Set `AI_MODE=sample` to work without Claude: answers are then canned, and the first draft contains a planted false claim so you can watch the judges catch it.
+`npm run dev` starts the website and the worker. Set `AI_MODE=sample` to work without an AI: answers are then canned, and the first draft contains a planted false claim so you can watch the judges catch it.
 
 | Command | Does |
 | --- | --- |
@@ -110,11 +122,11 @@ CI runs all of these on every pull request, and builds the Docker image.
 4. **Judges.** Truthfulness, ATS parsing, keyword match, recruiter, hiring manager, writing quality. They work separately.
 5. **Revision.** Failed findings go back to the writer, twice at most. A version that fails on truthfulness is never kept; if none passes, the rejected lines are removed.
 
-The rules are in `src/lib/ai/judging.ts`, the prompts in `src/lib/ai/agents/`, the loop in `src/lib/pipeline.ts`, the model name in `src/lib/ai/config.ts`, and the two ways of reaching Claude in `src/lib/ai/providers/`.
+The rules are in `src/lib/ai/judging.ts`, the prompts in `src/lib/ai/agents/`, the loop in `src/lib/pipeline.ts`, the model names in `src/lib/ai/config.ts`, and the ways of reaching Gemini and Claude in `src/lib/ai/providers/`.
 
 ## Limits worth knowing
 
 - No score guarantees passing an employer's ATS. Products differ and do not publish how they rank.
 - LinkedIn usually blocks automated reading. The app tries the public page once and otherwise asks you to paste. It does not log in or work around blocks.
 - Original layout needs a Word upload. PDFs work with the templates.
-- Resume and job text is sent to Anthropic. With an API key, the model used requires 30-day data retention. With `AI_MODE=cli`, your Claude account's privacy settings apply.
+- Resume and job text is sent to Google with `AI_MODE=live`; the terms of the paid or free Gemini plan apply. With `AI_MODE=cli` it is sent to Anthropic, and your Claude account's privacy settings apply.

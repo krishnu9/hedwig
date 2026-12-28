@@ -8,7 +8,7 @@ import { log } from "@/lib/log";
 import { boss, QUEUES } from "@/lib/queue";
 
 requireEnv("worker");
-const MODES = { cli: "cli, Claude Code on this computer", live: "live, Anthropic API", sample: "sample, no real AI" };
+const MODES = { cli: "cli, Claude Code on this computer", live: "live, Gemini API", sample: "sample, no real AI" };
 const b = await boss();
 const on = (queue: string, localConcurrency: number, handle: (id: string) => Promise<void>) =>
   b.work<{ id: string }>(queue, { localConcurrency, batchSize: 1, pollingIntervalSeconds: 1 }, async (batch) => { for (const j of batch) await handle(j.data.id); });

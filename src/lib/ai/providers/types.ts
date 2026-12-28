@@ -1,7 +1,10 @@
 import type { z } from "zod";
 
 export type Usage = { input: number; output: number };
+/** What kind of work a call is, which decides the Gemini model. */
+export type Task = "read" | "write" | "judge";
 export type Call<T> = {
+  task: Task;
   agent: string;
   system: string;
   input: string;

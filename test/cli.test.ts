@@ -24,11 +24,11 @@ const calls = () => readdirSync(dir).filter((f) => f.startsWith("call-")).sort()
 const good = (structured_output: unknown): Reply => ({ json: { type: "result", subtype: "success", is_error: false, stop_reason: "end_turn", result: "", structured_output, usage: { input_tokens: 10, cache_read_input_tokens: 5, output_tokens: 7 } } });
 const failed = (result: string): Reply => ({ code: 1, json: { type: "result", subtype: "success", is_error: true, result } });
 const usage = { input: 0, output: 0 };
-const ask = (schema: z.ZodType = z.object({ n: z.number() })) => callAgent({ agent: "t", system: "be brief", input: "private resume text", schema, effort: "high", usage });
+const ask = (schema: z.ZodType = z.object({ n: z.number() })) => callAgent({ agent: "t", task: "write", system: "be brief", input: "private resume text", schema, effort: "high", usage });
 
 describe("Claude Code client", () => {
   it("asks without tools or an API key, and reads the answer", async () => {
-    vi.stubEnv("ANTHROPIC_API_KEY", "leftover"); vi.stubEnv("ANTHROPIC_AUTH_TOKEN", "leftover"); vi.stubEnv("CLAUDE_MODEL", "sonnet");
+    vi.stubEnv("ANTHROPIC_API_KEY", "leftover"); vi.stubEnv("ANTHROPIC_AUTH_TOKEN", "leftover"); vi.stubEnv("GEMINI_API_KEY", "leftover"); vi.stubEnv("CLAUDE_MODEL", "sonnet");
     replies(good({ n: 4 }));
     expect(await ask()).toEqual({ n: 4 });
     const [c] = calls();
@@ -37,7 +37,7 @@ describe("Claude Code client", () => {
     expect([after("--tools"), after("--model"), after("--effort"), after("--system-prompt")]).toEqual(["", "sonnet", "high", "be brief"]);
     expect(c.stdin).toBe("private resume text");
     expect(c.args.join(" ")).not.toContain("private");
-    for (const k of ["ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "DATABASE_URL", "BETTER_AUTH_SECRET"]) expect(c.env).not.toHaveProperty(k);
+    for (const k of ["GEMINI_API_KEY", "ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "DATABASE_URL", "BETTER_AUTH_SECRET"]) expect(c.env).not.toHaveProperty(k);
     expect(c.cwd).not.toBe(process.cwd());
     expect(usage).toEqual({ input: 15, output: 7 });
   });

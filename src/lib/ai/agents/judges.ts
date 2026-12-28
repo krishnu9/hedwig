@@ -14,7 +14,7 @@ The summary is one or two sentences addressed to the candidate.`;
 
 async function opinion(agent: string, role: string, input: string, usage?: Usage): Promise<Opinion> {
   if (AI.sample) return sample.opinion(agent);
-  return callAgent({ agent, schema: Opinion, effort: "medium", usage, system: `${role}\n${DATA_RULE}\n\n${SCORE}`, input });
+  return callAgent({ agent, task: "judge", schema: Opinion, effort: "medium", usage, system: `${role}\n${DATA_RULE}\n\n${SCORE}`, input });
 }
 
 const page = (c: ResumeContent, i: WriterInput) => `<job>\n${jobText(i.job)}\n</job>\n\n<resume>\n${resumeText(c, i.snap)}\n</resume>`;
@@ -22,7 +22,7 @@ const page = (c: ResumeContent, i: WriterInput) => `<job>\n${jobText(i.job)}\n</
 export async function judgeTruth(c: ResumeContent, i: WriterInput, usage?: Usage): Promise<Review> {
   const code = codeTruthFindings(c, i.snap);
   const ai = AI.sample ? sample.truth(c, i.snap) : await callAgent({
-    agent: "truth judge", schema: TruthReport, effort: "high", usage,
+    agent: "truth judge", task: "judge", schema: TruthReport, effort: "high", usage,
     system: `You check a resume against the facts it was written from. The candidate could be asked about any line in an interview, so each must be true. ${DATA_RULE}
 
 Each resume line ends with the ids of the facts it cites. For every line, compare what it claims with those facts, the position it sits under, and the profile as a whole.
