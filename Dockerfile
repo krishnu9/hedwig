@@ -18,6 +18,7 @@ COPY --from=build /app/public ./public
 COPY --from=build /app/drizzle ./drizzle
 COPY --from=build /app/scripts ./scripts
 COPY --from=build /app/src ./src
+COPY --from=build /app/converter ./converter
 COPY --from=build --chown=node:node /app/.next ./.next
 USER node
 EXPOSE 3000

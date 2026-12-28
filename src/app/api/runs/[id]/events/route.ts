@@ -2,6 +2,7 @@ import { ownRunState } from "@/lib/access";
 import { currentUser } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
+export const maxDuration = 300;
 
 /** Streams a run's progress until it ends. The browser reconnects by itself if this closes. */
 export async function GET(req: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -12,7 +13,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
   const stream = new ReadableStream({
     async start(c) {
       let last = "", quiet = 0;
-      const until = Date.now() + 5 * 60_000; // then the browser reconnects, which checks the sign-in again
+      const until = Date.now() + 4.5 * 60_000; // then the browser reconnects, which checks the sign-in again
       try {
         while (!req.signal.aborted && Date.now() < until) {
           const r = await ownRunState(u.id, id);

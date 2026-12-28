@@ -20,7 +20,7 @@ function inviteOk(given: string | null | undefined) {
 export const auth = betterAuth({
   database: drizzleAdapter(db, { provider: "pg", schema }),
   emailAndPassword: { enabled: true, minPasswordLength: 10 },
-  rateLimit: { enabled: process.env.NODE_ENV === "production" && !process.env.E2E, window: 60, max: 60 },
+  rateLimit: { enabled: process.env.NODE_ENV === "production" && !process.env.E2E, window: 60, max: 60, storage: "database" },
   telemetry: { enabled: false },
   hooks: {
     before: createAuthMiddleware(async (ctx) => {
