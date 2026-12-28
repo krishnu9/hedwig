@@ -46,6 +46,17 @@ docker compose up --build
 
 Open http://localhost:3000 and sign up with your invite code. It answers only on this machine. On a server, put a reverse proxy with HTTPS in front and set `BETTER_AUTH_URL` to its public https address. If the proxy runs elsewhere, set `APP_BIND` to the address to listen on.
 
+## Host it on Vercel
+
+`vercel.json` describes everything. Pushing to `main` deploys it.
+
+- **Website:** Next.js. The build applies database migrations, in production only.
+- **Background work:** a Vercel queue in place of the worker, because the free plan stops an always-on worker after some days. One call may take 5 minutes there, so a tailored resume is made one step per call.
+- **PDFs and previews:** LibreOffice in the container from `converter/`, which only the website can reach.
+- **Database:** Neon, added under Storage in the Vercel project. It sets `DATABASE_URL`.
+
+Settings to add in the project, for Production: `AI_MODE=live`, `ANTHROPIC_API_KEY`, `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL` (the site's https address) and `INVITE_CODE`. Previews of pull requests have no database, so they only show that the build works.
+
 ## Keep it running
 
 - **Settings** are checked at the start. If one is missing or wrong, the program says which and stops.
@@ -83,7 +94,7 @@ npm run dev
 
 | Command | Does |
 | --- | --- |
-| `npm test` | Rules, settings, link reading and file output |
+| `npm test` | Rules, settings, link reading, file output and the steps of a run (needs a `resume_test` database, migrated) |
 | `npm run lint`, `npm run typecheck` | Static checks |
 | `npm run build`, then `npm run e2e` | The whole app in a browser (needs a `resume_test` database, migrated) |
 | `npm run set-password -- person@example.com` | New password for someone who forgot theirs (the app sends no email) |

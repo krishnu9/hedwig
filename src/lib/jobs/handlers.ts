@@ -1,4 +1,4 @@
-import { and, eq, inArray, isNull, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { db, facts, jobs, profiles, resumes, reviews, runs, session, usageEvents, verification, versions, type Progress } from "@/db";
 import { judgeKeywords, judgeManager, judgeRecruiter, judgeTruth, judgeWriting } from "@/lib/ai/agents/judges";
 import { analyzeJob, findGaps, parseResume } from "@/lib/ai/agents/readers";
@@ -8,14 +8,16 @@ import { UserError } from "@/lib/ai/errors";
 import { AI } from "@/lib/ai/config";
 import { JUDGES, keywordTargets, type Review } from "@/lib/ai/judging";
 import { log } from "@/lib/log";
+import { QUEUES, type Work } from "@/lib/queue";
 import { NotTruthful, tailor } from "@/lib/pipeline";
 import { findRole, freeName, getSnapshot, roleOf } from "@/lib/profile";
 import { atsReview } from "@/lib/resume/ats-check";
 import { pdfText, readLines, toFacts } from "@/lib/resume/parse";
 import { renderVersion } from "@/lib/resume/render";
-import type { Layout } from "@/lib/resume/types";
+import type { Layout, ResumeContent } from "@/lib/resume/types";
 import { readJobLink } from "./ingest";
 
+const STOPPED = "This stopped unexpectedly. Try again.";
 const explain = (e: unknown, what: string) => {
   if (e instanceof UserError) return e.message;
   log.error(`Failed while ${what}`, e);
@@ -24,6 +26,8 @@ const explain = (e: unknown, what: string) => {
 
 /** Thrown when another attempt has taken over this work, or it was deleted. Whatever this one still does must not be saved. */
 class Superseded extends Error {}
+/** Thrown when this call has done its one step. What it made is saved, and the next call goes on from there. */
+class Paused extends Error {}
 
 export async function handleParse(id: string) {
   const [r] = await db.select().from(resumes).where(eq(resumes.id, id));
@@ -87,15 +91,16 @@ export async function handleAnalyze(id: string) {
   }
 }
 
-export async function handleGenerate(id: string) {
+/** Goes on from the drafts and reviews already saved. With oneStep it stops after one new draft or one round of reviews, and answers "more" until the run has ended. */
+export async function handleGenerate(id: string, { oneStep = false } = {}): Promise<"more" | undefined> {
   const [row] = await db.select().from(runs).innerJoin(jobs, eq(jobs.id, runs.jobId)).where(eq(runs.id, id));
   if (!row || !["queued", "running"].includes(row.runs.status)) return;
   const { runs: run, jobs: job } = row;
   const { analysis, gaps, confirmedSkills } = run.basis ?? { analysis: job.analysis!, gaps: job.gaps!, confirmedSkills: job.confirmedSkills };
   const claim = crypto.randomUUID();
   const mine = and(eq(runs.id, id), eq(runs.claim, claim));
-  const usage: Usage = { input: 0, output: 0 };
-  const progress: Progress = [];
+  const usage: Usage = { input: run.inputTokens, output: run.outputTokens };
+  const progress: Progress = run.progress.filter((p) => p.state === "done");
   // Parallel judges report progress at the same time; writes go out one after another so the newest wins.
   let queue: Promise<unknown> = Promise.resolve();
   const save = () => {
@@ -108,30 +113,50 @@ export async function handleGenerate(id: string) {
   };
   const step = async <T,>(name: string, fn: () => Promise<T>, note?: (v: T) => string): Promise<T> => {
     const p: Progress[number] = { step: name, state: "running" };
-    progress.push(p);
+    const before = progress.findIndex((o) => o.step === name); // done by an attempt that was cut off before its result was saved
+    if (before < 0) progress.push(p); else progress[before] = p;
     await save();
     try { const v = await fn(); p.state = "done"; if (note) p.note = note(v); return v; }
     catch (e) { p.state = "failed"; throw e; } finally { await save(); }
   };
   try {
     await db.update(runs).set({ status: "running", claim }).where(eq(runs.id, id));
-    await db.delete(versions).where(eq(versions.runId, id)); // leftovers if a restart interrupted this run
+    const saved = await db.select().from(versions).where(eq(versions.runId, id)).orderBy(asc(versions.createdAt));
+    const judged = saved.length ? await db.select().from(reviews).where(inArray(reviews.versionId, saved.map((v) => v.id))) : [];
+    let worked = false;
+    const newWork = () => { if (oneStep && worked) throw new Paused(); worked = true; };
+    const add = async (round: number, origin: "draft" | "revision" | "stripped", content: ResumeContent) => {
+      const [v] = await db.insert(versions).values({ runId: id, round, origin, content }).returning();
+      saved.push(v!);
+      return content;
+    };
+    /** The saved draft of a round, or a new one, saved before it is judged. */
+    const draft = async (round: number, origin: "draft" | "revision", make: () => Promise<ResumeContent>) => {
+      const made = saved.find((v) => v.round === round);
+      if (made) return made.content;
+      newWork();
+      return add(round, origin, await make());
+    };
     const layout = run.layout as Layout;
     const input: WriterInput = { job: analysis, snap: run.snapshot, targets: keywordTargets(analysis, gaps, confirmedSkills) };
     const ids = new Map<number, string>();
     const verdict = (r: Review) => `${r.score}${r.passed ? "" : ", needs work"}`;
 
     const best = await tailor({
-      write: () => step("Writing the first draft", () => writeResume(input, usage)),
-      revise: (cur, fixes, round) => step(`Revision ${round}`, () => reviseResume(input, cur, fixes, usage), () => `fixing ${fixes.map((f) => f.judge.toLowerCase()).join(", ")}`),
+      write: () => draft(0, "draft", () => step("Writing the first draft", () => writeResume(input, usage))),
+      revise: (cur, fixes, round) => draft(round, "revision", () => step(`Revision ${round}`, () => reviseResume(input, cur, fixes, usage), () => `fixing ${fixes.map((f) => f.judge.toLowerCase()).join(", ")}`)),
       review: async (content, round, origin) => {
-        const [v] = await db.insert(versions).values({ runId: id, round, origin, content }).returning({ id: versions.id });
-        ids.set(round, v!.id);
+        if (!saved.some((v) => v.round === round)) await add(round, origin, content);
+        const v = saved.find((v) => v.round === round)!;
+        ids.set(round, v.id);
+        const already = judged.filter((r) => r.versionId === v.id);
+        if (already.length) return already;
+        newWork();
         const tag = (n: keyof typeof JUDGES) => `${JUDGES[n].label}${round ? `, check ${round + 1}` : ""}`;
         const rs = await Promise.all([
           step(tag("truth"), () => judgeTruth(content, input, usage), verdict),
           step(tag("ats"), async () => {
-            const r = await renderVersion(v!.id, layout);
+            const r = await renderVersion(v.id, layout);
             return atsReview(await pdfText(r.pdf), r.pages, content, run.snapshot, layout);
           }, verdict),
           step(tag("keywords"), () => judgeKeywords(content, input, usage), verdict),
@@ -139,7 +164,7 @@ export async function handleGenerate(id: string) {
           step(tag("manager"), () => judgeManager(content, input, usage), verdict),
           step(tag("writing"), () => judgeWriting(content, input, usage), verdict),
         ]);
-        await db.insert(reviews).values(rs.map((r) => ({ ...r, versionId: v!.id })));
+        await db.insert(reviews).values(rs.map((r) => ({ ...r, versionId: v.id })));
         return rs;
       },
     });
@@ -152,15 +177,24 @@ export async function handleGenerate(id: string) {
   } catch (e) {
     await queue.catch(() => {});
     if (e instanceof Superseded) return;
+    if (e instanceof Paused) return "more";
     const error = e instanceof NotTruthful ? "No version passed the truthfulness check, so nothing was kept. Check that your profile lists your experience in full, then try again." : explain(e, "tailoring your resume");
     await db.update(runs).set({ status: "failed", error }).where(mine);
   }
 }
 
+/** Ends work that was cut off several times in a row. */
+export async function giveUp(queue: Work["queue"], id: string) {
+  const end = { status: "failed" as const, error: STOPPED };
+  if (queue === QUEUES.parse) await db.update(resumes).set(end).where(and(eq(resumes.id, id), eq(resumes.status, "parsing")));
+  if (queue === QUEUES.analyze) await db.update(jobs).set(end).where(and(eq(jobs.id, id), eq(jobs.status, "analyzing")));
+  if (queue === QUEUES.generate) await db.update(runs).set(end).where(and(eq(runs.id, id), inArray(runs.status, ["queued", "running"])));
+}
+
 /** Marks work that died with a worker as failed, so nobody waits on it forever. */
 export async function failStale() {
   const old = sql`now() - interval '1 minute' * ${AI.jobMinutes + 10}`;
-  const error = "This stopped unexpectedly. Try again.";
+  const error = STOPPED;
   await db.update(runs).set({ status: "failed", error }).where(and(inArray(runs.status, ["queued", "running"]), sql`${runs.createdAt} < ${old}`));
   await db.update(jobs).set({ status: "failed", error }).where(and(eq(jobs.status, "analyzing"), sql`${jobs.queuedAt} < ${old}`));
   await db.update(resumes).set({ status: "failed", error }).where(and(eq(resumes.status, "parsing"), sql`${resumes.createdAt} < ${old}`));

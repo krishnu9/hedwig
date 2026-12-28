@@ -1,6 +1,6 @@
 {
   "$schema": "https://biomejs.dev/schemas/2.6.12/schema.json",
-  "files": { "includes": ["src/**/*.ts", "src/**/*.tsx", "test/**", "e2e/**", "scripts/**", "*.ts"] },
+  "files": { "includes": ["src/**/*.ts", "src/**/*.tsx", "test/**", "e2e/**", "scripts/**", "converter/**", "*.ts"] },
   "formatter": { "enabled": false },
   "assist": { "enabled": false },
   "linter": {

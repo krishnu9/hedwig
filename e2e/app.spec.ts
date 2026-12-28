@@ -71,7 +71,7 @@ test("a password can be changed, which signs out other devices", async ({ page, 
 test("too large a file is refused before it is sent", async ({ page }) => {
   await signUp(page, mail("large"));
   await page.getByLabel("Resume file").setInputFiles({ name: "big.pdf", mimeType: "application/pdf", buffer: Buffer.alloc(7 * 1024 * 1024) });
-  await expect(page.getByText("That file is over 5 MB.")).toBeVisible();
+  await expect(page.getByText("That file is over 4 MB.")).toBeVisible();
 });
 
 test("starting or editing in two tabs at once happens only once", async ({ page, context }) => {

@@ -1,0 +1,23 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "services": {
+    "web": {
+      "root": ".",
+      "framework": "nextjs",
+      "buildCommand": "if [ \"$VERCEL_ENV\" = production ]; then npm run db:migrate; fi && npm run build",
+      "functions": {
+        "src/app/api/queues/work/route.ts": {
+          "maxDuration": 300,
+          "experimentalTriggers": [{ "type": "queue/v2beta", "topic": "hedwig-work", "retryAfterSeconds": 5, "maxDeliveries": 5 }]
+        },
+        "src/app/api/queues/nightly/route.ts": {
+          "experimentalTriggers": [{ "type": "queue/v2beta", "topic": "hedwig-nightly", "maxDeliveries": 3 }]
+        }
+      },
+      "bindings": [{ "type": "service", "service": "converter", "format": "url", "env": "CONVERTER_URL" }]
+    },
+    "converter": { "root": "converter/", "runtime": "container", "entrypoint": "Dockerfile" }
+  },
+  "rewrites": [{ "source": "/(.*)", "destination": { "service": "web" } }],
+  "schedules": { "nightly": { "schedule": "0 3 * * *", "topic": "hedwig-nightly" } }
+}

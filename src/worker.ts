@@ -21,7 +21,7 @@ const repeat = (what: string, seconds: number, fn: () => Promise<unknown>) => {
 
 await on(QUEUES.parse, 2, handleParse);
 await on(QUEUES.analyze, 2, handleAnalyze);
-await on(QUEUES.generate, 2, handleGenerate);
+await on(QUEUES.generate, 2, async (id) => { await handleGenerate(id); });
 const timers = [repeat("Heartbeat", BEAT_SECONDS, beat), repeat("Closing stalled work", 5 * 60, failStale), repeat("Clean-up", 24 * 3600, cleanUp)];
 log.info(`Worker ready (AI mode: ${MODES[AI.mode]}).`);
 if (AI.mode === "cli") void cliProblem().then((p) => { if (p) log.error(p); });

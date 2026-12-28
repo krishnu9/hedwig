@@ -40,3 +40,4 @@ jobs:
     steps:
       - uses: actions/checkout@v6
       - run: docker build -t resume-tailor .
+      - run: docker build -t resume-converter converter

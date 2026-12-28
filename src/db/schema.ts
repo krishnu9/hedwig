@@ -1,4 +1,4 @@
-import { boolean, customType, index, integer, jsonb, pgTable, text, timestamp, uniqueIndex, type AnyPgColumn } from "drizzle-orm/pg-core";
+import { bigint, boolean, customType, index, integer, jsonb, pgTable, text, timestamp, uniqueIndex, type AnyPgColumn } from "drizzle-orm/pg-core";
 import type { Contact, FactMeta, FactsSnapshot, ResumeContent } from "@/lib/resume/types";
 import type { GapReport, JobAnalysis } from "@/lib/ai/schemas";
 import type { Finding, JudgeName } from "@/lib/ai/judging";
@@ -168,6 +168,14 @@ export const renders = pgTable("renders", {
   pages: integer("pages").notNull(),
   notes: jsonb("notes").$type<string[]>().notNull().default([]),
 }, (t) => [uniqueIndex("renders_version_layout").on(t.versionId, t.layout)]);
+
+/* Sign-in attempts, counted here so that several copies of the website share one count */
+export const rateLimit = pgTable("rate_limit", {
+  id: text("id").primaryKey(),
+  key: text("key").notNull().unique(),
+  count: integer("count").notNull(),
+  lastRequest: bigint("last_request", { mode: "number" }).notNull(),
+});
 
 /* When each background program last said it was running */
 export const heartbeats = pgTable("heartbeats", {
