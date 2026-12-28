@@ -3,17 +3,24 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Check, Open } from "@/components/icons";
-import { EditableLine, Preview, Progress } from "@/components/run";
+import { EditableLine, Lines, Preview, Progress } from "@/components/run";
 import { WorkerNotice } from "@/components/worker-notice";
 import { db, renders, resumes } from "@/db";
 import { chosenVersion, ownJob, ownRun } from "@/lib/access";
 import { roleLine } from "@/lib/ai/format";
-import { codeTruthFindings, JUDGE_NAMES, JUDGES, keywordTargets, linesOf, type IdLine } from "@/lib/ai/judging";
+import { codeTruthFindings, JUDGE_NAMES, JUDGES, keywordTargets, linesOf, type Finding, type IdLine } from "@/lib/ai/judging";
 import { requireUser } from "@/lib/auth";
 import { TEMPLATES } from "@/lib/resume/templates";
 import { TEMPLATE_IDS } from "@/lib/resume/types";
 
 export const metadata: Metadata = { title: "Tailored resume" };
+
+/** Findings under the line they are about, so a line with several is quoted once. */
+function byLine(findings: Finding[]) {
+  const by = new Map<string, Finding[]>();
+  for (const f of findings) by.set(f.lineId, [...(by.get(f.lineId) ?? []), f]);
+  return [...by];
+}
 
 const isSame = (from: string[], text: string) => from.length === 1 && from[0] === text;
 
@@ -38,7 +45,7 @@ export default async function Page({ params }: PageProps<"/runs/[id]">) {
 
   if (run.status === "queued" || run.status === "running") return (
     <main className="container page"><div className="stack narrow">
-      <div className="page__head"><div><h1>Tailoring your resume</h1><p>For {name}. This takes a few minutes. You can leave and find it under Applications.</p></div></div>
+      <div className="page__head"><div><h1>Tailoring your resume</h1><p>For {name}. This takes a few minutes. What needs work goes back to the writer, twice at most. You can leave and find it under Applications.</p></div></div>
       <WorkerNotice />
       <div className="panel"><Progress id={run.id} initial={run.progress} /></div>
     </div></main>
@@ -46,7 +53,7 @@ export default async function Page({ params }: PageProps<"/runs/[id]">) {
   const v = run.status === "done" ? await chosenVersion(run.id) : null;
   if (!v) return (
     <main className="container page"><div className="stack narrow">
-      <h1>No resume was made</h1>
+      <div><h1>No resume was made</h1>{name && <p>For {name}.</p>}</div>
       <div className="problem" role="alert"><p>{run.error ?? "This stopped unexpectedly. Try again."}</p></div>
       <div><Link className="btn btn--primary" href={`/applications/${job.id}`}>Go back and try again</Link></div>
     </div></main>
@@ -93,7 +100,15 @@ export default async function Page({ params }: PageProps<"/runs/[id]">) {
                   <summary>{r.passed ? <Check label="Passed" /> : <Open label="Not passed" />}<span><span className="judge__name">{JUDGES[r.judge].label}</span><br /><span className="quiet">{JUDGES[r.judge].checks}</span></span><span className="judge__score"><strong>{r.score}</strong><br /><span className="quiet">needs {JUDGES[r.judge].pass}</span></span></summary>
                   <div className="judge__body">
                     <p>{r.summary}</p>
-                    {r.findings.length > 0 && <ul>{r.findings.map((f, i) => <li key={i}>{reviewedText.get(f.lineId) && <span className="quiet">On &ldquo;{reviewedText.get(f.lineId)}&rdquo;: </span>}{f.issue} {f.suggestion}</li>)}</ul>}
+                    {byLine(r.findings).map(([lineId, found]) => {
+                      const quote = reviewedText.get(lineId);
+                      return (
+                        <div key={lineId}>
+                          {quote && (lines.some((l) => l.id === lineId) ? <a className="quote" href={`#line-${lineId}`}>{quote}</a> : <span className="quote">{quote}</span>)}
+                          <ul>{found.map((f, i) => <li key={i}>{f.issue} {f.suggestion}</li>)}</ul>
+                        </div>
+                      );
+                    })}
                   </div>
                 </details>
               ))}
@@ -106,25 +121,27 @@ export default async function Page({ params }: PageProps<"/runs/[id]">) {
             <h2>Where every line comes from</h2>
             <p>Read this before you send it. You should be able to talk about each line in an interview.</p>
             <p className="quiet" style={{ marginTop: "var(--space-xs)" }}>{same === lines.length ? "Every line is" : `${same} of ${lines.length} lines are`} word for word from your profile.{same < lines.length && " The others show what they were written from."}</p>
+            <Lines all={lines.length} flagged={lines.filter((l) => warnings.has(l.id)).length}>
             {groups.map((g, gi) => (
               <div className="owner" key={gi}>
                 <h3>{g.title}</h3>
                 {g.title === "Skills" ? (
                   <>
-                    <div className="chips" style={{ marginTop: "var(--space-xs)" }}>{g.lines.map((l) => <EditableLine key={`${l.id} ${l.text}`} runId={run.id} versionId={v.current.id} lineId={l.id} text={l.text} chip warn={warnings.has(l.id)} />)}</div>
+                    <div className="chips" style={{ marginTop: "var(--space-xs)" }}>{g.lines.map((l) => <EditableLine key={l.id} runId={run.id} versionId={v.current.id} lineId={l.id} text={l.text} chip warn={warnings.has(l.id)} anchor={`line-${l.id}`} />)}</div>
                     {g.lines.map((l) => <Source key={l.id} from={sources(l)} text={l.text} warning={warnings.get(l.id)} named />)}
                   </>
                 ) : (
                   <ul className="lines">
                     {g.lines.map((l) => (
-                      <li key={l.id}>
-                        <EditableLine key={l.text} runId={run.id} versionId={v.current.id} lineId={l.id} text={l.text}><Source from={sources(l)} text={l.text} warning={warnings.get(l.id)} /></EditableLine>
+                      <li key={l.id} id={`line-${l.id}`} tabIndex={-1} data-check={warnings.has(l.id) || undefined}>
+                        <EditableLine key={l.id} runId={run.id} versionId={v.current.id} lineId={l.id} text={l.text}><Source from={sources(l)} text={l.text} warning={warnings.get(l.id)} /></EditableLine>
                       </li>
                     ))}
                   </ul>
                 )}
               </div>
             ))}
+            </Lines>
           </section>
         </div>
       </div>

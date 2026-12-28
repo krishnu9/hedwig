@@ -37,7 +37,7 @@ export default async function Page({ searchParams }: PageProps<"/applications">)
           return (
             <tr key={j.id}>
               <td><Link className="title-link" href={`/applications/${j.id}`}>{j.analysis?.title || (j.url ? new URL(j.url).hostname : "Pasted job")}</Link>{j.analysis?.company && <div>{j.analysis.company}</div>}</td>
-              <td className="quiet">{j.resume && <>From {j.resume}</>}</td>
+              <td className="quiet">{j.resume && <><span className="jobs__from">From </span>{j.resume}</>}</td>
               <td><span className="state">{stateIcon(run?.status ?? j.status)}{run ? <Link href={`/runs/${run.id}`}>{RUN[run.status]}</Link> : JOB[j.status]}</span></td>
               <td className="quiet"><time dateTime={j.createdAt.toISOString()}>{day.format(j.createdAt)}</time></td>
             </tr>

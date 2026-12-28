@@ -1,9 +1,9 @@
 "use client";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useState, useTransition } from "react";
+import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import { editLine } from "@/app/actions";
 import type { Progress as Steps } from "@/db/schema";
-import { Check, Open } from "./icons";
+import { Again, Check, Open } from "./icons";
 
 export function Progress({ id, initial }: { id: string; initial: Steps }) {
   const [steps, set] = useState(initial);
@@ -26,7 +26,7 @@ export function Progress({ id, initial }: { id: string; initial: Steps }) {
     <ol className="steps" aria-live="polite">
       {!steps.length && <li><span className="spin" /><span>Waiting to start</span></li>}
       {steps.map((s, i) => (
-        <li key={i}>{s.state === "running" ? <span className="spin" /> : s.state === "done" && !s.note?.includes("needs work") ? <Check label="Done" /> : <Open label={s.state === "failed" ? "Stopped" : "Needs work"} />}<span>{s.step}</span><span className="quiet">{s.note ?? (s.state === "running" ? "working" : "")}</span></li>
+        <li key={i}>{s.state === "running" ? <span className="spin" /> : s.state === "done" && !s.note?.includes("needs work") ? <Check label="Done" /> : s.state === "failed" ? <Open label="Stopped" /> : <Again />}<span>{s.step}</span><span className="quiet">{s.note ?? (s.state === "running" ? "working" : "")}</span></li>
       ))}
     </ol>
   );
@@ -53,7 +53,8 @@ export function Preview({ id, version, layouts, initial }: { id: string; version
       <a className="btn" href={file("pdf")} download>Download PDF</a>
       </div>
       <p className="help" hidden={state === "ok"} role="status">{state === "loading" ? "Drawing the preview" : state === "error" ? "The preview could not be drawn. The downloads may still work." : ""}</p>
-      <div className="proof__pages" hidden={state === "error"}>
+      {/* biome-ignore lint/a11y/noNoninteractiveTabindex: it scrolls, so the keyboard has to reach it */}
+      <div className="proof__pages" role="region" aria-label="Pages of the resume" tabIndex={0} hidden={state === "error"}>
       {Array.from({ length: pages }, (_, i) => i + 1).map((p) => (
         // biome-ignore lint/performance/noImgElement: drawn for the signed-in user only, so the image optimizer, which has no sign-in, cannot fetch it
         <img key={`${layout}-${version}-${p}`} className="sheet" src={src(p)} width={935} height={1210} alt={`Page ${p} of the resume`}
@@ -65,14 +66,51 @@ export function Preview({ id, version, layouts, initial }: { id: string; version
   );
 }
 
-export function EditableLine({ runId, versionId, lineId, text, chip, warn, children }: { runId: string; versionId: string; lineId: string; text: string; chip?: boolean; warn?: boolean; children?: React.ReactNode }) {
+/** The lines of a resume, all of them or only the ones that say something the profile does not. */
+export function Lines({ all, flagged, children }: { all: number; flagged: number; children: React.ReactNode }) {
+  const [only, setOnly] = useState(false);
+  const check = only && flagged > 0; // back to all lines once the last one is put right
+  const filter = useRef<HTMLDivElement>(null);
+  // A judge's comment can link to a line that the short list leaves out.
+  useEffect(() => {
+    const show = () => { setOnly(false); requestAnimationFrame(() => document.getElementById(location.hash.slice(1))?.scrollIntoView()); };
+    addEventListener("hashchange", show);
+    return () => removeEventListener("hashchange", show);
+  }, []);
+  // A corrected line leaves the short list, and takes the keyboard's place with it.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: runs when a line was corrected
+  useEffect(() => {
+    if (!only) return;
+    const t = setTimeout(() => {
+      const at = document.activeElement;
+      if (at === document.body || !at?.checkVisibility()) filter.current?.querySelector<HTMLElement>("[aria-pressed=true]")?.focus({ preventScroll: true });
+    }, 100);
+    return () => clearTimeout(t);
+  }, [flagged]);
+  return (
+    <>
+      {flagged > 0 && (
+        <div className="stack" style={{ gap: "var(--space-xs)", marginTop: "var(--space-md)" }}>
+          <p className="help--error" id="flagged">{flagged === 1 ? "1 line says something" : `${flagged} lines say something`} your profile does not. Correct {flagged === 1 ? "it" : "them"} before you send this.</p>
+          <div className="seg" role="group" aria-label="Lines to show" ref={filter}>
+            <button type="button" aria-pressed={!check} onClick={() => setOnly(false)}>All {all}</button>
+            <button type="button" aria-pressed={check} onClick={() => setOnly(true)}>To correct, {flagged}</button>
+          </div>
+        </div>
+      )}
+      <div data-only={check || undefined}>{children}</div>
+    </>
+  );
+}
+
+export function EditableLine({ runId, versionId, lineId, text, chip, warn, anchor, children }: { runId: string; versionId: string; lineId: string; text: string; chip?: boolean; warn?: boolean; anchor?: string; children?: React.ReactNode }) {
   const [draft, setDraft] = useState<string | null>(null);
   const [error, setError] = useState("");
   const [back, setBack] = useState(false); // after editing, the keyboard returns to the button that opened it
   const [pending, start] = useTransition();
   const send = (t: string) => start(async () => { const r = await editLine(runId, versionId, lineId, t); if (r.error) setError(r.error); else setDraft(null); });
   const open = { type: "button" as const, autoFocus: back, onClick: () => { setError(""); setDraft(text); setBack(true); }, "aria-label": `Edit: ${text}` };
-  if (draft === null && chip) return <button {...open} className={warn ? "chip chip--warn" : "chip"}>{text}</button>;
+  if (draft === null && chip) return <button {...open} id={anchor} data-check={warn || undefined} className={warn ? "chip chip--warn" : "chip"}>{text}</button>;
   if (draft === null) return <div className="fact"><div>{text}{children}</div><button {...open} className="link">Edit</button></div>;
   return (
     <div className="stack" style={{ gap: "var(--space-xs)" }}>

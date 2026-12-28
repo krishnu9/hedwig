@@ -5,6 +5,7 @@ import { notFound } from "next/navigation";
 import { chooseResume, deleteJob, recheckJob, startRun } from "@/app/actions";
 import { ActionForm, Confirm, Refresh, ResumePicker, RunButton } from "@/components/forms";
 import { Check, Missing, Partly } from "@/components/icons";
+import { Asks } from "@/components/asks";
 import { TailorForm } from "@/components/tailor-form";
 import { WorkerNotice } from "@/components/worker-notice";
 import { db, runs } from "@/db";
@@ -47,7 +48,7 @@ export default async function Page({ params }: PageProps<"/applications/[id]">) 
 
   if (j.status === "failed" || !j.analysis || !j.gaps) return (
     <main className="container page"><div className="stack narrow">
-      <h1>This job could not be read</h1>
+      <div><h1>This job could not be read</h1>{j.url && <p>From {new URL(j.url).hostname}</p>}</div>
       <div className="problem" role="alert"><p>{j.error}</p></div>
       {needed}
       <div className="row"><Link className="btn btn--primary" href="/applications/new">Paste the description</Link>{using && <RunButton label="Try again" busy="Starting" action={recheckJob.bind(null, j.id)} />}{remove}</div>
@@ -58,6 +59,11 @@ export default async function Page({ params }: PageProps<"/applications/[id]">) 
   const past = await db.select({ id: runs.id, status: runs.status, createdAt: runs.createdAt, resumeName: runs.resumeName }).from(runs).where(and(eq(runs.jobId, j.id), eq(runs.userId, u.id))).orderBy(desc(runs.createdAt));
   const when = new Intl.DateTimeFormat("en", { dateStyle: "medium", timeStyle: "short" });
   const said = new Set(j.confirmedSkills.map((s) => s.toLowerCase()));
+  const asks = a.requirements.map((r) => {
+    const yes = r.keywords.some((k) => said.has(k.toLowerCase()));
+    return { r, yes, status: yes ? "covered" as const : gaps.matches.find((x) => x.requirementId === r.id)?.status ?? "missing" };
+  });
+  const n = (status: keyof typeof STATUS) => asks.filter((x) => x.status === status).length;
   return (
     <main className="container page">
       <div className="page__head">
@@ -72,12 +78,10 @@ export default async function Page({ params }: PageProps<"/applications/[id]">) 
       <div className="split">
         <section className="panel stack split__side split__stay">
           <div><h2>What the job asks for</h2><p>{a.focus}</p>
-            <ul className="asks">{a.requirements.map((r) => {
-              const m = gaps.matches.find((x) => x.requirementId === r.id);
-              const yes = r.keywords.some((k) => said.has(k.toLowerCase()));
-              const status = yes ? "covered" : m?.status ?? "missing";
-              return <li key={r.id}>{status === "covered" ? <Check /> : status === "partial" ? <Partly /> : <Missing />}<div>{r.text}<div className="quiet">{yes ? "Confirmed by you" : STATUS[status]}{r.importance === "nice" && ". Nice to have"}</div></div></li>;
-            })}</ul>
+            <p className="quiet num" style={{ marginTop: "var(--space-xs)" }}>{[[n("covered"), "covered"], [n("partial"), "partly"], [n("missing"), "missing"]].filter(([c]) => c).map((x) => x.join(" ")).join(", ")}</p>
+            <Asks count={asks.length}>{asks.map(({ r, status, yes }) => (
+              <li key={r.id}>{status === "covered" ? <Check /> : status === "partial" ? <Partly /> : <Missing />}<div>{r.text}<div className="quiet">{yes ? "Confirmed by you" : STATUS[status]}{r.importance === "nice" && ". Nice to have"}</div></div></li>
+            ))}</Asks>
           </div>
           {using && <div><p className="quiet">Something wrong, or changed your resume?</p><div style={{ marginTop: "var(--space-xs)" }}><RunButton label="Read the job again" busy="Starting" action={recheckJob.bind(null, j.id)} /></div></div>}
           {j.url && <a className="quiet" href={j.url} target="_blank" rel="noreferrer">Open the posting</a>}

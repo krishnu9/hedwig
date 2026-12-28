@@ -13,3 +13,7 @@ export const Partly = () => (
 export const Missing = () => (
   <svg {...box} aria-hidden><circle cx="10" cy="10" r="8.6" fill="none" stroke="var(--color-edge)" strokeWidth="1.8" /></svg>
 );
+/** Goes back to the writer: expected while a resume is being made, so not shown as an error. */
+export const Again = () => (
+  <svg {...box} role="img" aria-label="Needs work"><path d="M16.8 11.5A7 7 0 1 1 15 5.2l2 1.9M17.2 3v4.3h-4.3" fill="none" stroke="var(--color-ink)" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>
+);

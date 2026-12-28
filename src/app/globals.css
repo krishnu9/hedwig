@@ -90,6 +90,8 @@
   .jobs td { padding: var(--space-md) var(--space-lg); border-top: 1px solid var(--color-rule); vertical-align: middle; overflow-wrap: anywhere; }
   .jobs .title-link { font-size: var(--text-lg); }
   .jobs td:last-child, .jobs th:last-child { white-space: nowrap; }
+  .jobs td:nth-child(2) { min-width: 9rem; }
+  .jobs__from { display: none; }
   .state { display: inline-flex; align-items: center; gap: var(--space-xs); }
 
   /* facts of one resume */
@@ -120,6 +122,10 @@
   .seg label:hover { background: var(--color-ground); }
   .seg input:checked + label { position: relative; background: var(--color-mark); border-color: var(--color-ink); font-weight: 550; }
   .seg input[value="no"]:checked + label { background: var(--color-rule); }
+  .seg button { min-height: 44px; padding: 0 var(--space-md); border: 1px solid var(--color-edge); background: var(--color-sheet); color: var(--color-ink); font-size: var(--text-sm); cursor: pointer; font-variant-numeric: tabular-nums; }
+  .seg button:first-child { border-radius: var(--radius-control) 0 0 var(--radius-control); }
+  .seg button:last-child { border-radius: 0 var(--radius-control) var(--radius-control) 0; margin-left: -1px; }
+  .seg button[aria-pressed="true"] { position: relative; background: var(--color-rule); border-color: var(--color-ink); font-weight: 550; }
   .seg input:focus-visible + label, .pick input:focus-visible + label { outline: 2px solid var(--color-ink); outline-offset: 3px; }
   .picks { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: var(--space-md) var(--space-sm); }
   .pick { position: relative; display: grid; }
@@ -134,6 +140,7 @@
   .asks { list-style: none; margin: var(--space-sm) 0 0; padding: 0; display: grid; gap: var(--space-sm); }
   .asks li { display: grid; grid-template-columns: 20px minmax(0, 1fr); gap: 10px; line-height: 1.4; }
   .asks svg { margin-top: 1px; }
+  .asks__more { display: none; margin-top: var(--space-sm); }
   /* the main button stays in reach however long the form is */
   .submit { position: sticky; bottom: 0; z-index: 5; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-xs) var(--space-md); padding: var(--space-md) 0; background: var(--color-ground); border-top: 1px solid var(--color-rule); }
 
@@ -160,8 +167,13 @@
   .judge__name { font-weight: 550; }
   .judge__score { text-align: right; font-variant-numeric: tabular-nums; }
   .judge__score strong { font-size: var(--text-lg); font-weight: 600; }
-  .judge__body { padding: 0 0 var(--space-md) 32px; display: grid; gap: var(--space-sm); }
+  .judge__body { padding: 0 0 var(--space-md) 32px; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-sm); }
   .judge__body ul { margin: 0; padding-left: 1.1em; list-style: disc; display: grid; gap: var(--space-xs); }
+  .quote { display: block; margin-bottom: var(--space-2xs); font-size: var(--text-sm); color: var(--color-ink-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .lines > li:target, .chip:target { background: var(--color-ground); }
+  .lines > li:target { box-shadow: 0 0 0 6px var(--color-ground); border-radius: 2px; }
+  .lines > li:focus { outline: none; }
+  [data-only] .lines > li:not([data-check]), [data-only] .chip:not([data-check]), [data-only] .owner:not(:has([data-check])) { display: none; }
   .source { margin-top: var(--space-2xs); font-size: var(--text-sm); color: var(--color-ink-2); }
   .source mark { background: var(--color-mark-soft); color: inherit; box-decoration-break: clone; -webkit-box-decoration-break: clone; padding: 1px 3px; }
   .owner { margin-top: var(--space-md); padding-top: var(--space-md); border-top: 1px solid var(--color-rule); }
@@ -217,12 +229,17 @@
     .proof__tools .field { flex-basis: 100%; }
     .proof__tools .btn { flex: 1; }
     .submit .btn { width: 100%; }
-    .jobs, .jobs tbody, .jobs tr, .jobs td { display: block; }
+    .jobs, .jobs tbody, .jobs td { display: block; }
     .jobs thead { display: none; }
-    .jobs tr { padding: var(--space-md); border-top: 1px solid var(--color-rule); }
+    .asks[data-short] > li:nth-child(n+5) { display: none; }
+    .asks__more { display: block; }
+    .jobs tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-2xs) var(--space-md); padding: var(--space-md); border-top: 1px solid var(--color-rule); }
     .jobs tr:first-child { border-top: 0; }
     .jobs td { padding: 0; border: 0; }
-    .jobs td + td { margin-top: var(--space-2xs); }
+    .jobs td:first-child, .jobs td:nth-child(3) { grid-column: 1 / -1; }
+    .jobs td:nth-child(3) { grid-row: 2; }
+    .jobs td:nth-child(2) { min-width: 0; }
+    .jobs__from { display: inline; }
     .specimen__why div { grid-template-columns: minmax(0, 1fr); gap: 0; }
   }
   @media (pointer: coarse) { .input { font-size: 1rem; } .chip { min-height: 44px; } }

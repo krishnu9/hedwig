@@ -22,7 +22,7 @@ export default async function Layout({ children }: LayoutProps<"/">) {
     <html lang="en" className={body.variable}>
       <body>
         <a className="skip" href="#content">Skip to content</a>
-        {AI.sample && <p className="notice"><span className="container">Sample mode: answers are canned, not from a real AI. Set AI_MODE to cli or live for real results.</span></p>}
+        {AI.sample && <aside className="notice" aria-label="Sample mode"><span className="container">Sample mode: answers are canned, not from a real AI. Set AI_MODE to cli or live for real results.</span></aside>}
         <Nav signedIn={!!user} />
         <div id="content" tabIndex={-1}>{children}</div>
       </body>
