@@ -1,6 +1,22 @@
-# Resume Tailor
+# Hedwig, the resume tailor
 
 Upload one resume, or several for different kinds of roles. For each job, pick the resume to start from, paste the description or a link and get a resume written for it, checked by six judges, as Word and PDF.
+
+## What it looks like
+
+The person, the job and the scores are made up, from the app's sample mode.
+
+**The finished resume.** Six judges score it, and you download it as Word or PDF.
+
+![The finished resume with the six judges' scores beside a preview of the page](docs/screenshots/result.png)
+
+**Before writing, it asks about gaps.** Anything you do not confirm stays off the resume. You also pick the look here.
+
+![Questions about skills the job asks for, and a choice of five layouts](docs/screenshots/job-questions.png)
+
+**Your facts.** Your upload becomes a list you can correct, and each tailored line comes from it.
+
+![Experience from an uploaded resume as lines that can be edited or removed](docs/screenshots/profile.png)
 
 ## Run it on your own computer, with your Claude plan
 
