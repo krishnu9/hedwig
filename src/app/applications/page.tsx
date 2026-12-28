@@ -1,12 +1,15 @@
 import { desc, eq, inArray } from "drizzle-orm";
 import type { Metadata } from "next";
 import Link from "next/link";
+import { Check, Missing, Open } from "@/components/icons";
 import { db, jobs, profiles, runs } from "@/db";
 import { requireUser } from "@/lib/auth";
 
 export const metadata: Metadata = { title: "Applications" };
 const RUN = { queued: "Tailoring", running: "Tailoring", done: "Resume ready", failed: "Tailoring failed" };
 const JOB = { analyzing: "Reading the job", ready: "Ready to tailor", failed: "Could not read the job" };
+
+const stateIcon = (s: string) => (s === "done" ? <Check /> : s === "failed" ? <Open /> : s === "ready" ? <Missing /> : <span className="spin" />);
 
 const PER_PAGE = 50;
 
@@ -17,7 +20,7 @@ export default async function Page({ searchParams }: PageProps<"/applications">)
   const list = found.slice(0, PER_PAGE), more = found.length > PER_PAGE;
   const all = await db.select({ id: runs.id, jobId: runs.jobId, status: runs.status }).from(runs).where(inArray(runs.jobId, list.map((j) => j.id))).orderBy(desc(runs.createdAt));
   if (!list.length && page === 1) return (
-    <main className="container page"><div className="stack page--narrow">
+    <main className="container page"><div className="stack narrow">
       <h1>No applications yet</h1>
       <p>Each job you tailor for is kept here with its resume, so you can come back to it before an interview.</p>
       <div><Link className="btn btn--primary" href="/applications/new">Add your first job</Link></div>
@@ -27,15 +30,16 @@ export default async function Page({ searchParams }: PageProps<"/applications">)
   return (
     <main className="container page">
       <div className="page__head"><h1>Applications</h1><Link className="btn btn--primary" href="/applications/new">Add a job</Link></div>
-      <table className="table table--jobs">
-        <thead><tr><th scope="col">Job</th><th scope="col">Status</th><th scope="col">Added</th></tr></thead>
+      <table className="jobs">
+        <thead><tr><th scope="col">Job</th><th scope="col">Resume</th><th scope="col">Status</th><th scope="col">Added</th></tr></thead>
         <tbody>{list.map((j) => {
           const run = all.find((r) => r.jobId === j.id);
           return (
             <tr key={j.id}>
-              <td><Link href={`/applications/${j.id}`}>{j.analysis?.title || (j.url ? new URL(j.url).hostname : "Pasted job")}</Link>{j.analysis?.company && <div className="quiet">{j.analysis.company}</div>}{j.resume && <div className="quiet">From {j.resume}</div>}</td>
-              <td>{run ? <Link href={`/runs/${run.id}`}>{RUN[run.status]}</Link> : JOB[j.status]}</td>
-              <td><time dateTime={j.createdAt.toISOString()}>{day.format(j.createdAt)}</time></td>
+              <td><Link className="title-link" href={`/applications/${j.id}`}>{j.analysis?.title || (j.url ? new URL(j.url).hostname : "Pasted job")}</Link>{j.analysis?.company && <div>{j.analysis.company}</div>}</td>
+              <td className="quiet">{j.resume && <>From {j.resume}</>}</td>
+              <td><span className="state">{stateIcon(run?.status ?? j.status)}{run ? <Link href={`/runs/${run.id}`}>{RUN[run.status]}</Link> : JOB[j.status]}</span></td>
+              <td className="quiet"><time dateTime={j.createdAt.toISOString()}>{day.format(j.createdAt)}</time></td>
             </tr>
           );
         })}</tbody>
