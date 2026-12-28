@@ -9,7 +9,7 @@ export function Nav({ signedIn }: { signedIn: boolean }) {
   return (
     <header className="bar">
       <nav className="container bar__in" aria-label="Main">
-        <Link className="bar__mark" href="/">Resume Tailor</Link>
+        <Link className="bar__mark" href="/">Hedwig</Link>
         {links.map(([href, label]) => <Link key={href} className="bar__link" href={href!} aria-current={here(href!) ? "page" : undefined}>{label}</Link>)}
       </nav>
     </header>

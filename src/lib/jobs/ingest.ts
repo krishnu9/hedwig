@@ -49,7 +49,7 @@ export type FetchPage = (url: URL) => Promise<{ status: number; location: string
 const fetchPage: FetchPage = async (url) => {
   const res = await fetch(url, {
     dispatcher: outbound(), redirect: "manual", signal: AbortSignal.timeout(TIMEOUT),
-    headers: { "user-agent": "Mozilla/5.0 (compatible; ResumeTailor/1.0)", accept: "text/html,text/plain;q=0.9", "accept-language": "en" },
+    headers: { "user-agent": "Mozilla/5.0 (compatible; Hedwig/1.0)", accept: "text/html,text/plain;q=0.9", "accept-language": "en" },
   });
   const chunks: Uint8Array[] = [];
   let size = 0;

@@ -9,7 +9,7 @@ import { AI } from "@/lib/ai/config";
 import { currentUser } from "@/lib/auth";
 
 export const metadata: Metadata = {
-  title: { default: "Resume Tailor", template: "%s, Resume Tailor" },
+  title: { default: "Hedwig", template: "%s, Hedwig" },
   robots: { index: false, follow: false }, // everything here is private
   description: "Fits your resume to one job at a time and checks every line against your own experience.",
 };
