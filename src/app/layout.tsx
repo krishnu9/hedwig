@@ -21,7 +21,7 @@ export default async function Layout({ children }: { children: React.ReactNode }
     <html lang="en">
       <body>
         <a className="skip" href="#content">Skip to content</a>
-        {AI.sample && <p className="notice"><span className="container">Sample mode: answers are canned, not from Claude. Set AI_MODE to cli or live for real results.</span></p>}
+        {AI.sample && <p className="notice"><span className="container">Sample mode: answers are canned, not from a real AI. Set AI_MODE to cli or live for real results.</span></p>}
         <Nav signedIn={!!user} />
         <div id="content" tabIndex={-1}>{children}</div>
       </body>

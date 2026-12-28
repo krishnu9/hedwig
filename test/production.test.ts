@@ -16,7 +16,7 @@ describe("settings", () => {
     ["a short secret", { BETTER_AUTH_SECRET: "short" }, /shorter than 32/],
     ["a missing address", { BETTER_AUTH_URL: "" }, /BETTER_AUTH_URL is not set/],
     ["a misspelt mode", { AI_MODE: "Live" }, /AI_MODE is "Live"/],
-    ["the API without a key", { AI_MODE: "live" }, /ANTHROPIC_API_KEY/],
+    ["the API without a key", { AI_MODE: "live" }, /GEMINI_API_KEY/],
     ["the Claude sign-in on Vercel, where there is none", { VERCEL: "1" }, /On Vercel, use live/],
   ])("refuses %s", (_, change, message) => {
     const { problems } = readEnv({ ...good, ...change }, "web");

@@ -28,7 +28,7 @@ export default async function Page() {
         <PasswordForm />
       </section>
       <section className="stack"><h2>Your data</h2>
-        <p>Your files, profile and applications are stored in this app&rsquo;s database. Resume and job text is sent to Claude, made by Anthropic, to do the work{AI.mode === "cli" ? ", through the Claude account signed in on this computer. How long Anthropic keeps it depends on that account\u2019s privacy settings." : ", and Anthropic keeps it for 30 days."}</p>
+        <p>Your files, profile and applications are stored in this app&rsquo;s database. Resume and job text is sent to {AI.mode === "cli" ? "Claude, made by Anthropic, to do the work, through the Claude account signed in on this computer. How long Anthropic keeps it depends on that account\u2019s privacy settings." : "Gemini, made by Google, to do the work. What Google may do with it, and how long it is kept, depends on whether this app\u2019s Gemini key is on the paid or the free plan."}</p>
       </section>
       <section className="stack"><h2>Delete your account</h2>
         <p>This removes your resume, profile and every application from the app at once. It cannot be undone.</p>

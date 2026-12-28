@@ -14,7 +14,7 @@ const bin = () => process.env.CLAUDE_BIN || "claude";
 const SIGN_IN = "Claude Code is not signed in on this computer. Run `claude auth login` in a terminal, then try again.";
 
 /** With -p, Claude Code prefers an API key over the sign-in, so a leftover key must not reach it. It has no use for the app's own secrets either. */
-const WITHHELD = ["ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "DATABASE_URL", "BETTER_AUTH_SECRET", "INVITE_CODE", "POSTGRES_PASSWORD"];
+const WITHHELD = ["GEMINI_API_KEY", "ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "DATABASE_URL", "BETTER_AUTH_SECRET", "INVITE_CODE", "POSTGRES_PASSWORD"];
 function cleanEnv() {
   const env = { ...process.env };
   for (const k of WITHHELD) delete env[k];

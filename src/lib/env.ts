@@ -14,7 +14,7 @@ export function readEnv(env: Env, role: "web" | "worker"): EnvReport {
   else if (!isUrl(env.DATABASE_URL, "postgres:", "postgresql:")) problems.push("DATABASE_URL must look like postgres://user:password@host:5432/name.");
 
   if (env.AI_MODE && !["cli", "live", "sample"].includes(env.AI_MODE)) problems.push(`AI_MODE is "${env.AI_MODE}". Use cli, live or sample.`);
-  if (env.AI_MODE === "live" && !env.ANTHROPIC_API_KEY) problems.push("AI_MODE=live needs ANTHROPIC_API_KEY.");
+  if (env.AI_MODE === "live" && !env.GEMINI_API_KEY) problems.push("AI_MODE=live needs GEMINI_API_KEY.");
   if (env.VERCEL && (env.AI_MODE || "cli") === "cli") problems.push("AI_MODE=cli needs a computer that is signed in to Claude Code. On Vercel, use live.");
   if (env.AI_MODE === "sample" && production) warnings.push("AI_MODE=sample gives canned answers, not real ones.");
 

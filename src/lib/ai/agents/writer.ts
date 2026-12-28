@@ -38,7 +38,7 @@ function context({ job, snap, targets }: WriterInput) {
 export async function writeResume(input: WriterInput, usage?: Usage): Promise<ResumeContent> {
   if (AI.sample) return tidy(sample.writeResume(input), input.snap);
   return tidy(await callAgent({
-    agent: "writer", schema: DraftResume, effort: "high", usage,
+    agent: "writer", task: "write", schema: DraftResume, effort: "high", usage,
     system: `You write a candidate's resume for one specific job. ${DATA_RULE}\n\n${RULES}`,
     input: context(input),
   }), input.snap);
@@ -47,7 +47,7 @@ export async function writeResume(input: WriterInput, usage?: Usage): Promise<Re
 export async function reviseResume(input: WriterInput, current: ResumeContent, fixes: ReturnType<typeof findingsToFix>, usage?: Usage): Promise<ResumeContent> {
   if (AI.sample) return tidy(sample.reviseResume(input, current), input.snap);
   return tidy(await callAgent({
-    agent: "reviser", schema: DraftResume, effort: "medium", usage,
+    agent: "reviser", task: "write", schema: DraftResume, effort: "medium", usage,
     system: `You revise a resume after a review. ${DATA_RULE}
 
 Fix the listed findings and leave every other line as it is, word for word. Return the complete resume. If a reviewer asks for something the facts do not support, do not do it: truth outranks every other finding. If a claim is unsupported, cut it back to what the facts say.\n\n${RULES}`,
