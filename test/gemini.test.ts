@@ -77,6 +77,7 @@ describe("Gemini client", () => {
   });
   it.each<[string, Reply, RegExp]>([
     ["a bad key", { status: 400, message: "API key not valid. Please pass a valid API key." }, /key was rejected/],
+    ["an account without credit", { status: 402 }, /run out of prepaid credit/],
     ["an unknown model", { status: 404 }, /no model called gemini-helium/],
     ["another error", { status: 400 }, /error \(400\)/],
   ])("explains %s", async (_, r, message) => { await expect(ask(r)).rejects.toThrow(message); });
