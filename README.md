@@ -1,4 +1,4 @@
-# Hedwig, the resume tailor
+# Hedwig
 
 Upload one resume, or several for different kinds of roles. For each job, pick the resume to start from, paste the description or a link and get a resume written for it, checked by six judges, as Word and PDF.
 

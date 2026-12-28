@@ -1,4 +1,5 @@
 # Only the database, for running the app itself on this computer (npm run db:up). Matches DATABASE_URL in .env.example.
+# The old app name stays here: Docker finds the saved database by it, so a new name would start an empty one.
 name: resume-tailor-local
 services:
   db:
