@@ -1,3 +1,4 @@
+import "server-only";
 import { and, desc, eq, inArray } from "drizzle-orm";
 import { db, jobs, profiles, reviews, runs, versions, type Tx } from "@/db";
 

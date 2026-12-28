@@ -55,6 +55,7 @@ export function Preview({ id, version, layouts, initial }: { id: string; version
       </div>
       <p className="help" role="status">{state === "loading" ? "Drawing the preview" : state === "error" ? "The preview could not be drawn. The downloads may still work." : ""}</p>
       {Array.from({ length: pages }, (_, i) => i + 1).map((p) => (
+        // biome-ignore lint/performance/noImgElement: drawn for the signed-in user only, so the image optimizer, which has no sign-in, cannot fetch it
         <img key={`${layout}-${version}-${p}`} className="sheet" src={src(p)} width={935} height={1210} alt={`Page ${p} of the resume`}
           ref={p === 1 ? first : undefined} hidden={p === 1 && state === "error"} onLoad={() => loaded(p)}
           onError={() => (p === 1 ? setState("error") : setPages(p - 1))} />

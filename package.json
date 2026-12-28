@@ -14,15 +14,12 @@
     "db:migrate": "tsx --env-file-if-exists=.env src/db/migrate.ts",
     "set-password": "tsx --env-file-if-exists=.env scripts/set-password.ts",
     "previews": "tsx scripts/make-template-previews.ts",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "next typegen && tsc --noEmit",
     "lint": "biome lint --error-on-warnings",
     "test": "vitest run",
     "e2e": "playwright test --trace off"
   },
   "dependencies": {
-    "@fontsource-variable/instrument-sans": "^6.0.0",
-    "@fontsource-variable/schibsted-grotesk": "^6.0.1",
-    "@fontsource/dm-mono": "^6.0.0",
     "@google/genai": "^3.12.0",
     "@vercel/functions": "^4.0.8",
     "@vercel/queue": "^0.12.1",
@@ -39,6 +36,7 @@
     "pg-boss": "^12.43.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
+    "server-only": "^0.0.1",
     "tsx": "^4.23.16",
     "undici": "^8.14.1",
     "unpdf": "^3.1.0",
@@ -47,7 +45,7 @@
   "devDependencies": {
     "@biomejs/biome": "2.6.12",
     "@playwright/test": "^1.63.0",
-    "@tailwindcss/postcss": "^4.3.5",
+    "@tailwindcss/turbopack": "^4.3.5",
     "@types/node": "^26.6.12",
     "@types/pg": "^8.23.1",
     "@types/react": "^19.3.4",

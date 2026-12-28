@@ -15,7 +15,7 @@ import { TEMPLATE_IDS } from "@/lib/resume/types";
 
 export const metadata: Metadata = { title: "Tailored resume" };
 
-export default async function Page({ params }: { params: Promise<{ id: string }> }) {
+export default async function Page({ params }: PageProps<"/runs/[id]">) {
   const u = await requireUser();
   const run = await ownRun(u.id, (await params).id);
   const job = run && (await ownJob(u.id, run.jobId));

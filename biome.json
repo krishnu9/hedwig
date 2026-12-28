@@ -9,7 +9,6 @@
     "rules": {
       "style": { "noNonNullAssertion": "off" },
       "a11y": { "noAutofocus": "off", "useSemanticElements": "off" },
-      "performance": { "noImgElement": "off" },
       "suspicious": { "useIterableCallbackReturn": "off", "noArrayIndexKey": "off", "noAssignInExpressions": "off", "noDuplicateTestHooks": "off" }
     }
   }

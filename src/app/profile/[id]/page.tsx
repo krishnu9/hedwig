@@ -21,7 +21,7 @@ const GROUPS: { kind: FactKind; title: string; add: string }[] = [
   { kind: "education", title: "Education", add: "Add education" }, { kind: "certification", title: "Certifications", add: "Add a certification" },
 ];
 
-export default async function Page({ params }: { params: Promise<{ id: string }> }) {
+export default async function Page({ params }: PageProps<"/profile/[id]">) {
   const u = await requireUser();
   const p = await ownProfile(u.id, (await params).id);
   const snap = p && (await getSnapshot(u.id, p.id));

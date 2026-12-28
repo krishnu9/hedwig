@@ -2,6 +2,8 @@ import type { NextConfig } from "next";
 
 const config: NextConfig = {
   poweredByHeader: false,
+  typedRoutes: true,
+  turbopack: { rules: { "*.css": { loaders: ["@tailwindcss/turbopack"] } } },
   serverExternalPackages: ["pg", "pg-boss", "unpdf", "linkedom", "undici"],
   experimental: { serverActions: { bodySizeLimit: "6mb" } },
   async headers() {

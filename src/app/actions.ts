@@ -3,7 +3,7 @@
 import { and, eq, exists, inArray, isNull, max, ne, notExists, or } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
-import { redirect } from "next/navigation";
+import { redirect, unstable_rethrow } from "next/navigation";
 import { db, facts, jobs, profiles, renders, resumes, runs, user, versions, type Tx } from "@/db";
 import { chosenVersion, ownJob, ownProfile } from "@/lib/access";
 import { UserError } from "@/lib/ai/errors";
@@ -21,8 +21,8 @@ const str = (f: FormData, k: string, limit = 500) => String(f.get(k) ?? "").trim
 
 async function attempt(fn: () => Promise<void>): Promise<Result> {
   try { await fn(); return { ok: true }; } catch (e) {
+    unstable_rethrow(e); // redirects are thrown, and Next.js handles them
     if (e instanceof UserError) return { error: e.message };
-    if ((e as { digest?: string }).digest?.startsWith("NEXT_")) throw e; // redirect
     log.error("Action failed", e);
     return { error: "Something went wrong. Try again." };
   }
