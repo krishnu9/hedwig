@@ -163,6 +163,9 @@ test("from upload to download", async ({ page, browser }) => {
   await page.getByRole("button", { name: "Save line" }).click();
   await expect(page.getByText("The number 9 is not in the facts behind this line.")).toBeVisible();
   await expect(page.getByText("You have edited this resume since")).toBeVisible();
+  await page.getByRole("button", { name: "To correct, 1" }).click();
+  await expect(page.locator(".lines > li:visible")).toHaveCount(1);
+  await page.getByRole("button", { name: /^All / }).click();
   await page.getByLabel("Look").selectOption("technical");
   const pdf = await get("Download PDF");
   const text = (await extractText(await getDocumentProxy(new Uint8Array(pdf.body)), { mergePages: true })).text;
@@ -193,7 +196,9 @@ test("from upload to download", async ({ page, browser }) => {
   await page.setViewportSize({ width: 375, height: 800 });
   for (const u of ["/applications", "/profile", resume, job, run, "/account"]) {
     await page.goto(u);
-    expect(await page.evaluate(() => document.documentElement.scrollWidth), u).toBeLessThanOrEqual(375);
+    await expect(page.locator("h1")).toBeVisible();
+    // The page clips what runs past its edge, so its own width cannot tell; the parts inside can.
+    expect(await page.evaluate(() => [...document.querySelectorAll("main *")].filter((e) => e.getBoundingClientRect().right > innerWidth + 1).map((e) => e.className || e.tagName)), u).toEqual([]);
   }
   await page.goto(run); await page.waitForTimeout(1500); await shot(page, "7-phone");
 
@@ -267,7 +272,7 @@ test("two resumes stay apart and share confirmed skills", async ({ page, browser
   await page.goto("/applications/new");
   await expect(page.getByLabel("Resume to tailor from").locator("option:checked")).toHaveText("Data");
   await page.goto("/applications");
-  await expect(page.getByText("From Data")).toBeVisible(); await expect(page.getByText("From Backend")).toBeVisible();
+  for (const name of ["Data", "Backend"]) await expect(page.getByRole("cell", { name, exact: true })).toBeVisible();
   await shot(page, "11-list");
 
   // Switching compares again and leaves the finished resume alone

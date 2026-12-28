@@ -29,11 +29,11 @@ export default async function Page() {
   );
   if (!list.length) return (
     <main className="container page">
-      <div className="stack page--narrow">
+      <div className="stack narrow">
         <h1>Start with your current resume</h1>
         <p>It is read once and saved. Every tailored resume is written from it, so the fuller it is, the better. You can add others later for different kinds of roles.</p>
         {failed}
-        <Upload submit="Read my resume" />
+        <div className="panel"><Upload submit="Read my resume" /></div>
       </div>
     </main>
   );
@@ -49,25 +49,27 @@ export default async function Page() {
       </div>
       {failed}
       {reading.length > 0 && <WorkerNotice />}
-      <ul className="facts">
+      <div className="split">
+      <section className="panel"><ul className="rows">
         {list.map((p) => {
           const n = checks.find((c) => c.id === p.id)?.n ?? 0;
           return (
             <li key={p.id}>
-              <div><Link className="fact--head" href={`/profile/${p.id}`}>{p.name}</Link></div>
+              <div><Link className="title-link" href={`/profile/${p.id}`}>{p.name}</Link></div>
               <div className="quiet">{[p.filename, `added ${day.format(p.createdAt)}`].filter(Boolean).join(", ")}</div>
               {reading.some((r) => r.profileId === p.id) ? <div className="row quiet" role="status"><span className="spin" /> Reading its new file</div>
-                : n > 0 && <span className="tag tag--grey">{n === 1 ? "1 line to check" : `${n} lines to check`}</span>}
+                : n > 0 && <span className="tag tag--check">{n === 1 ? "1 line to check" : `${n} lines to check`}</span>}
             </li>
           );
         })}
         {added.map((r) => <li key={r.id}><div className="row" role="status"><span className="spin" /> Reading {r.filename}</div><div className="quiet">This takes about a minute. You can leave this page.</div></li>)}
-      </ul>
-      <section className="stack page--narrow">
-        <h2>Add another resume</h2>
-        <p>The ones you have stay as they are. Skills you confirm while tailoring count for all of them.</p>
+      </ul></section>
+      <section className="panel stack split__side">
+        <div><h2>Add another resume</h2>
+        <p>The ones you have stay as they are. Skills you confirm while tailoring count for all of them.</p></div>
         <Upload submit="Add resume" />
       </section>
+      </div>
     </main>
   );
 }

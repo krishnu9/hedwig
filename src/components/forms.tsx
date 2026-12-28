@@ -6,18 +6,20 @@ import type { Result } from "@/app/actions";
 type Action = (prev: Result, form: FormData) => Promise<Result>;
 
 /** A form that shows what went wrong, keeps what was typed, and waits visibly. */
-export function ActionForm({ action, submit, busy, quiet, children, onDone, after }: {
-  action: Action; submit: string; busy: string; quiet?: boolean; children?: React.ReactNode; onDone?: () => void; after?: React.ReactNode;
+export function ActionForm({ action, submit, busy, quiet, reach, children, onDone, after }: {
+  action: Action; submit: string; busy: string; quiet?: boolean; /** keeps the button in view while a long form scrolls */ reach?: boolean; children?: React.ReactNode; onDone?: () => void; after?: React.ReactNode;
 }) {
   const [state, run, pending] = useActionState(async (p: Result, f: FormData) => { const r = await action(p, f); if (r?.ok) onDone?.(); return r ?? {}; }, {});
+  const status = <p className={state.error ? "help help--error" : "help"} role="status">{state.error ?? (state.ok ? "Saved." : "")}</p>;
   return (
-    <form className="stack" method="post" onSubmit={(e) => { e.preventDefault(); const f = new FormData(e.currentTarget); startTransition(() => run(f)); }}>
+    <form className={reach ? "stack stack--wide" : "stack"} method="post" onSubmit={(e) => { e.preventDefault(); const f = new FormData(e.currentTarget); startTransition(() => run(f)); }}>
       {children}
-      <div className="row">
+      <div className={reach ? "submit" : "row"}>
         <button className={quiet ? "btn" : "btn btn--primary"} type="submit" disabled={pending} aria-busy={pending}>{pending ? busy : submit}</button>
         {after}
+        {reach && status}
       </div>
-      <p className={state.error ? "help help--error" : "help"} role="status">{state.error ?? (state.ok ? "Saved." : "")}</p>
+      {!reach && status}
     </form>
   );
 }

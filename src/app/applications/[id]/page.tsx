@@ -4,6 +4,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { chooseResume, deleteJob, recheckJob, startRun } from "@/app/actions";
 import { ActionForm, Confirm, Refresh, ResumePicker, RunButton } from "@/components/forms";
+import { Check, Missing, Partly } from "@/components/icons";
+import { Asks } from "@/components/asks";
 import { TailorForm } from "@/components/tailor-form";
 import { WorkerNotice } from "@/components/worker-notice";
 import { db, runs } from "@/db";
@@ -38,15 +40,15 @@ export default async function Page({ params }: PageProps<"/applications/[id]">) 
     </ActionForm>
   );
   const needed = !using && (
-    <section className="stack page--narrow">
+    <section className="panel stack">
       <div><h2>Choose a resume for this job</h2><p>The one it used was deleted. {list.length ? "The job is compared with the one you pick." : "Upload one, then come back here to pick it."}</p></div>
       {pick || <div><Link className="btn btn--primary" href="/profile">Upload a resume</Link></div>}
     </section>
   );
 
   if (j.status === "failed" || !j.analysis || !j.gaps) return (
-    <main className="container page"><div className="stack page--narrow">
-      <h1>This job could not be read</h1>
+    <main className="container page"><div className="stack narrow">
+      <div><h1>This job could not be read</h1>{j.url && <p>From {new URL(j.url).hostname}</p>}</div>
       <div className="problem" role="alert"><p>{j.error}</p></div>
       {needed}
       <div className="row"><Link className="btn btn--primary" href="/applications/new">Paste the description</Link>{using && <RunButton label="Try again" busy="Starting" action={recheckJob.bind(null, j.id)} />}{remove}</div>
@@ -57,6 +59,11 @@ export default async function Page({ params }: PageProps<"/applications/[id]">) 
   const past = await db.select({ id: runs.id, status: runs.status, createdAt: runs.createdAt, resumeName: runs.resumeName }).from(runs).where(and(eq(runs.jobId, j.id), eq(runs.userId, u.id))).orderBy(desc(runs.createdAt));
   const when = new Intl.DateTimeFormat("en", { dateStyle: "medium", timeStyle: "short" });
   const said = new Set(j.confirmedSkills.map((s) => s.toLowerCase()));
+  const asks = a.requirements.map((r) => {
+    const yes = r.keywords.some((k) => said.has(k.toLowerCase()));
+    return { r, yes, status: yes ? "covered" as const : gaps.matches.find((x) => x.requirementId === r.id)?.status ?? "missing" };
+  });
+  const n = (status: keyof typeof STATUS) => asks.filter((x) => x.status === status).length;
   return (
     <main className="container page">
       <div className="page__head">
@@ -64,32 +71,34 @@ export default async function Page({ params }: PageProps<"/applications/[id]">) 
         {remove}
       </div>
       {past.length > 0 && (
-        <section className="stack"><h2>Resumes for this job</h2>
-          <ul className="facts">{past.map((r) => <li key={r.id}><Link href={`/runs/${r.id}`}>{r.status === "done" ? "Resume" : r.status === "failed" ? "Failed attempt" : "In progress"} from {when.format(r.createdAt)}</Link>{r.resumeName && <div className="quiet">From {r.resumeName}</div>}</li>)}</ul>
+        <section className="panel"><h2>Resumes for this job</h2>
+          <ul className="rows">{past.map((r) => <li key={r.id}><Link className="title-link" href={`/runs/${r.id}`}>{r.status === "done" ? "Resume" : r.status === "failed" ? "Failed attempt" : "In progress"} from {when.format(r.createdAt)}</Link>{r.resumeName && <div className="quiet">From {r.resumeName}</div>}</li>)}</ul>
         </section>
       )}
-      {needed}
-      {using && (
-        <section className="stack page--narrow">
-          <div><h2>Tailoring from {using.name}</h2><p><Link href={`/profile/${using.id}`}>Open this resume</Link></p></div>
-          {pick && <details><summary style={{ cursor: "pointer", minHeight: 44, alignContent: "center" }}>Use a different resume</summary><div className="stack" style={{ paddingTop: "var(--space-sm)" }}><p>The job is compared again, which takes about a minute. Resumes already made stay as they are.</p>{pick}</div></details>}
+      <div className="split">
+        <section className="panel stack split__side split__stay">
+          <div><h2>What the job asks for</h2><p>{a.focus}</p>
+            <p className="quiet num" style={{ marginTop: "var(--space-xs)" }}>{[[n("covered"), "covered"], [n("partial"), "partly"], [n("missing"), "missing"]].filter(([c]) => c).map((x) => x.join(" ")).join(", ")}</p>
+            <Asks count={asks.length}>{asks.map(({ r, status, yes }) => (
+              <li key={r.id}>{status === "covered" ? <Check /> : status === "partial" ? <Partly /> : <Missing />}<div>{r.text}<div className="quiet">{yes ? "Confirmed by you" : STATUS[status]}{r.importance === "nice" && ". Nice to have"}</div></div></li>
+            ))}</Asks>
+          </div>
+          {using && <div><p className="quiet">Something wrong, or changed your resume?</p><div style={{ marginTop: "var(--space-xs)" }}><RunButton label="Read the job again" busy="Starting" action={recheckJob.bind(null, j.id)} /></div></div>}
+          {j.url && <a className="quiet" href={j.url} target="_blank" rel="noreferrer">Open the posting</a>}
         </section>
-      )}
-      <section className="stack">
-        <div><h2>What the job asks for</h2><p>{a.focus}</p></div>
-        <table className="table">
-          <thead><tr><th scope="col">Requirement</th><th scope="col">You</th></tr></thead>
-          <tbody>{a.requirements.map((r) => {
-            const m = gaps.matches.find((x) => x.requirementId === r.id);
-            const yes = r.keywords.some((k) => said.has(k.toLowerCase()));
-            return <tr key={r.id}><td>{r.text}{r.importance === "nice" && <div className="quiet">Nice to have</div>}</td><td><span className={m?.status === "covered" || yes ? "tag" : "tag tag--grey"}>{yes ? "Confirmed by you" : STATUS[m?.status ?? "missing"]}</span></td></tr>;
-          })}</tbody>
-        </table>
-        <div className="row">{using && <><span className="quiet">Something wrong, or changed your resume?</span><RunButton label="Read the job again" busy="Starting" action={recheckJob.bind(null, j.id)} /></>}{j.url && <a className="quiet" href={j.url} target="_blank" rel="noreferrer">Open the posting</a>}</div>
-      </section>
-      {using && <TailorForm key={using.id} action={startRun.bind(null, j.id)} questions={gaps.questions} confirmed={j.confirmedSkills} canKeep={using.kind === "docx"}
-        roles={(snap?.facts ?? []).filter((f) => f.kind === "experience" || f.kind === "project").map((f) => ({ id: f.id, label: [f.text, f.meta.org].filter(Boolean).join(", ") }))}
-        looks={TEMPLATE_IDS.map((id) => ({ id, name: TEMPLATES[id].name, about: TEMPLATES[id].about }))} />}
+        <div className="stack stack--wide">
+          {needed}
+          {using && (
+            <section className="panel">
+              <div className="row" style={{ justifyContent: "space-between" }}><h2>Tailoring from {using.name}</h2><Link className="quiet" href={`/profile/${using.id}`}>Open this resume</Link></div>
+              {pick && <details className="more"><summary>Use a different resume</summary><div className="stack"><p>The job is compared again, which takes about a minute. Resumes already made stay as they are.</p>{pick}</div></details>}
+            </section>
+          )}
+          {using && <TailorForm key={using.id} action={startRun.bind(null, j.id)} questions={gaps.questions} confirmed={j.confirmedSkills} canKeep={using.kind === "docx"}
+            roles={(snap?.facts ?? []).filter((f) => f.kind === "experience" || f.kind === "project").map((f) => ({ id: f.id, label: [f.text, f.meta.org].filter(Boolean).join(", ") }))}
+            looks={TEMPLATE_IDS.map((id) => ({ id, name: TEMPLATES[id].name, about: TEMPLATES[id].about }))} />}
+        </div>
+      </div>
     </main>
   );
 }
