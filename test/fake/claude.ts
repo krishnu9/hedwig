@@ -8,7 +8,8 @@ const started = Date.now();
 let stdin = "";
 for await (const c of process.stdin) stdin += c;
 // Renaming is atomic, so calls running side by side never take the same reply.
-let reply, n = 0;
+type Reply = { json?: object; stderr?: string; code?: number; wait?: number };
+let reply: Reply | undefined, n = 0;
 for (; !reply; n++) {
   if (!existsSync(`${dir}/reply-${n}.json`) && !existsSync(`${dir}/taken-${n}.json`)) { console.error("no reply left"); process.exit(9); }
   try { renameSync(`${dir}/reply-${n}.json`, `${dir}/taken-${n}.json`); reply = JSON.parse(readFileSync(`${dir}/taken-${n}.json`, "utf8")); } catch { /* taken by another call */ }

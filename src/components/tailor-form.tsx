@@ -1,4 +1,5 @@
 "use client";
+import Image from "next/image";
 import { useState } from "react";
 import type { Result } from "@/app/actions";
 import { ActionForm } from "./forms";
@@ -49,7 +50,7 @@ export function TailorForm({ action, questions, confirmed, roles, looks, canKeep
           {looks.map((l, i) => (
             <div className="pick" key={l.id}>
               <input type="radio" id={`l-${l.id}`} name="layout" value={l.id} defaultChecked={!canKeep && i === 1} />
-              <label htmlFor={`l-${l.id}`}><img src={`/templates/${l.id}.png`} alt={`${l.name} template`} width={680} height={880} /><strong>{l.name}</strong>{l.about}</label>
+              <label htmlFor={`l-${l.id}`}><Image src={`/templates/${l.id}.png`} alt={`${l.name} template`} width={680} height={880} sizes="(max-width: 480px) 50vw, 260px" /><strong>{l.name}</strong>{l.about}</label>
             </div>
           ))}
         </div>

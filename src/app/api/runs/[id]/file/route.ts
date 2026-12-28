@@ -7,7 +7,7 @@ import { isLayout } from "@/lib/resume/types";
 
 const TYPES = { pdf: "application/pdf", docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document" };
 
-export async function GET(req: Request, { params }: { params: Promise<{ id: string }> }) {
+export async function GET(req: Request, { params }: RouteContext<"/api/runs/[id]/file">) {
   const u = await currentUser();
   const run = u && (await ownRun(u.id, (await params).id));
   const v = run && (await chosenVersion(run.id));

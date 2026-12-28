@@ -6,7 +6,7 @@ import { pdfToPng } from "@/lib/resume/pdf";
 import { renderVersion } from "@/lib/resume/render";
 import { isLayout } from "@/lib/resume/types";
 
-export async function GET(req: Request, { params }: { params: Promise<{ id: string }> }) {
+export async function GET(req: Request, { params }: RouteContext<"/api/runs/[id]/preview">) {
   const u = await currentUser();
   const run = u && (await ownRun(u.id, (await params).id));
   const v = run && (await chosenVersion(run.id));

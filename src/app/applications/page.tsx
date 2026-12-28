@@ -10,7 +10,7 @@ const JOB = { analyzing: "Reading the job", ready: "Ready to tailor", failed: "C
 
 const PER_PAGE = 50;
 
-export default async function Page({ searchParams }: { searchParams: Promise<{ page?: string }> }) {
+export default async function Page({ searchParams }: PageProps<"/applications">) {
   const u = await requireUser();
   const page = Math.min(10_000, Math.max(1, Math.floor(Number((await searchParams).page)) || 1));
   const found = await db.select({ id: jobs.id, status: jobs.status, analysis: jobs.analysis, url: jobs.url, createdAt: jobs.createdAt, resume: profiles.name }).from(jobs).leftJoin(profiles, eq(profiles.id, jobs.profileId)).where(eq(jobs.userId, u.id)).orderBy(desc(jobs.createdAt), desc(jobs.id)).limit(PER_PAGE + 1).offset((page - 1) * PER_PAGE);

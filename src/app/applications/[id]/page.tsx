@@ -16,7 +16,7 @@ import { TEMPLATE_IDS } from "@/lib/resume/types";
 export const metadata: Metadata = { title: "Job" };
 const STATUS = { covered: "In this resume", partial: "Partly", missing: "Not in this resume" };
 
-export default async function Page({ params }: { params: Promise<{ id: string }> }) {
+export default async function Page({ params }: PageProps<"/applications/[id]">) {
   const u = await requireUser();
   const j = await ownJob(u.id, (await params).id);
   if (!j) notFound();

@@ -13,7 +13,7 @@ let dir: string;
 beforeEach(() => {
   dir = mkdtempSync(path.join(os.tmpdir(), "fake-claude-"));
   vi.stubEnv("AI_MODE", "cli");
-  vi.stubEnv("CLAUDE_BIN", path.resolve(import.meta.dirname, "fake/claude.mjs"));
+  vi.stubEnv("CLAUDE_BIN", path.resolve(import.meta.dirname, "fake/claude.ts"));
   vi.stubEnv("FAKE_CLAUDE_DIR", dir);
   vi.spyOn(console, "error").mockImplementation(() => {});
 });

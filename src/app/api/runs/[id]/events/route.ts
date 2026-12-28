@@ -1,11 +1,10 @@
 import { ownRunState } from "@/lib/access";
 import { currentUser } from "@/lib/auth";
 
-export const dynamic = "force-dynamic";
 export const maxDuration = 300;
 
 /** Streams a run's progress until it ends. The browser reconnects by itself if this closes. */
-export async function GET(req: Request, { params }: { params: Promise<{ id: string }> }) {
+export async function GET(req: Request, { params }: RouteContext<"/api/runs/[id]/events">) {
   const u = await currentUser();
   const { id } = await params;
   if (!u || !(await ownRunState(u.id, id))) return new Response("Not found", { status: 404 });
