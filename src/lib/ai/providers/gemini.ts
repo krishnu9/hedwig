@@ -39,6 +39,7 @@ export async function askGemini<T>(call: Call<T>): Promise<Attempt> {
     log.error("Gemini API error", undefined, { agent: call.agent, model, status: e.status, reason: e.message });
     // Google answers 400, not 401, to a key it does not know.
     if (e.status === 401 || e.status === 403 || /API key/i.test(e.message)) throw new UserError("The Gemini API key was rejected. Check GEMINI_API_KEY.");
+    if (e.status === 402) throw new UserError("The Gemini account behind this app has run out of prepaid credit. Its owner can add more at https://aistudio.google.com/billing.");
     if (e.status === 404) throw new UserError(`Gemini has no model called ${model}. Check the GEMINI_..._MODEL settings.`);
     if (e.status === 429) throw new UserError("The Gemini API key has reached its limit for now. Try again in a few minutes, or check the plan and spending limit in Google AI Studio.");
     throw new UserError(`Gemini returned an error (${e.status}). Try again in a few minutes.`);
